@@ -1,0 +1,172 @@
+from fastapi import HTTPException
+from sqlalchemy import func, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from app.models import (
+    Chapter,
+    KnowledgePoint,
+    Problem,
+    QuestionType,
+    Solution,
+    Subject,
+    Technique,
+)
+from app.models.associations import problem_knowledge_points, problem_question_types
+from app.schemas.problem import ProblemCreate, ProblemUpdate
+
+_LOAD_OPTS = (
+    selectinload(Problem.solutions),
+    selectinload(Problem.knowledge_points),
+    selectinload(Problem.question_types),
+    selectinload(Problem.techniques),
+    selectinload(Problem.subject),
+    selectinload(Problem.chapter),
+)
+
+
+async def _load_by_ids(session: AsyncSession, model, ids: list[int], label: str):
+    if not ids:
+        return []
+    objs = list((await session.scalars(select(model).where(model.id.in_(ids)))).all())
+    found = {o.id for o in objs}
+    missing = set(ids) - found
+    if missing:
+        raise HTTPException(status_code=404, detail=f"{label}不存在: {sorted(missing)}")
+    return objs
+
+
+async def _validate_fk(session: AsyncSession, subject_id: int | None, chapter_id: int | None) -> None:
+    if subject_id is not None:
+        if await session.get(Subject, subject_id) is None:
+            raise HTTPException(status_code=404, detail=f"科目不存在: {subject_id}")
+    if chapter_id is not None:
+        if await session.get(Chapter, chapter_id) is None:
+            raise HTTPException(status_code=404, detail=f"章节不存在: {chapter_id}")
+
+
+async def list_problems(
+    session: AsyncSession,
+    *,
+    page: int = 1,
+    page_size: int = 20,
+    q: str | None = None,
+    subject_id: int | None = None,
+    chapter_id: int | None = None,
+    knowledge_point_id: int | None = None,
+    question_type_id: int | None = None,
+    difficulty: int | None = None,
+    review_status: str | None = None,
+    is_favorite: bool | None = None,
+):
+    conds = []
+    if q:
+        like = f"%{q}%"
+        conds.append(
+            or_(
+                Problem.content.ilike(like),
+                Problem.source_name.ilike(like),
+                Problem.note.ilike(like),
+                Problem.answer.ilike(like),
+            )
+        )
+    if subject_id is not None:
+        conds.append(Problem.subject_id == subject_id)
+    if chapter_id is not None:
+        conds.append(Problem.chapter_id == chapter_id)
+    if difficulty is not None:
+        conds.append(Problem.difficulty == difficulty)
+    if review_status:
+        conds.append(Problem.review_status == review_status)
+    if is_favorite is not None:
+        conds.append(Problem.is_favorite == is_favorite)
+    if knowledge_point_id is not None:
+        sub = select(problem_knowledge_points.c.problem_id).where(
+            problem_knowledge_points.c.knowledge_point_id == knowledge_point_id
+        )
+        conds.append(Problem.id.in_(sub))
+    if question_type_id is not None:
+        sub = select(problem_question_types.c.problem_id).where(
+            problem_question_types.c.question_type_id == question_type_id
+        )
+        conds.append(Problem.id.in_(sub))
+
+    total = (await session.scalar(select(func.count()).select_from(Problem).where(*conds))) or 0
+    offset = (page - 1) * page_size
+    stmt = (
+        select(Problem)
+        .where(*conds)
+        .options(*_LOAD_OPTS)
+        .order_by(Problem.updated_at.desc(), Problem.id.desc())
+        .offset(offset)
+        .limit(page_size)
+    )
+    items = list((await session.scalars(stmt)).all())
+    return total, items
+
+
+async def get_problem(session: AsyncSession, problem_id: int) -> Problem | None:
+    stmt = select(Problem).where(Problem.id == problem_id).options(*_LOAD_OPTS)
+    return await session.scalar(stmt)
+
+
+async def create_problem(session: AsyncSession, data: ProblemCreate) -> Problem:
+    await _validate_fk(session, data.subject_id, data.chapter_id)
+    problem = Problem(
+        **data.model_dump(
+            exclude={"knowledge_point_ids", "question_type_ids", "technique_ids", "solutions"}
+        )
+    )
+
+    # 在 add 之前给 transient 对象设置多对多关系，避免异步懒加载（MissingGreenlet）
+    problem.knowledge_points = await _load_by_ids(
+        session, KnowledgePoint, data.knowledge_point_ids, "知识点"
+    )
+    problem.question_types = await _load_by_ids(
+        session, QuestionType, data.question_type_ids, "题型"
+    )
+    problem.techniques = await _load_by_ids(session, Technique, data.technique_ids, "技巧")
+
+    session.add(problem)
+    await session.flush()  # 写入 problem 并获取 id，同时落关联表
+
+    for s in data.solutions:
+        session.add(Solution(problem_id=problem.id, **s.model_dump()))
+
+    await session.commit()
+    return await get_problem(session, problem.id)
+
+
+async def update_problem(session: AsyncSession, problem: Problem, data: ProblemUpdate) -> Problem:
+    if data.subject_id is not None or data.chapter_id is not None:
+        await _validate_fk(session, data.subject_id, data.chapter_id)
+
+    payload = data.model_dump(
+        exclude_unset=True,
+        exclude={"knowledge_point_ids", "question_type_ids", "technique_ids", "solutions"},
+    )
+    for k, v in payload.items():
+        setattr(problem, k, v)
+
+    if data.knowledge_point_ids is not None:
+        problem.knowledge_points = await _load_by_ids(
+            session, KnowledgePoint, data.knowledge_point_ids, "知识点"
+        )
+    if data.question_type_ids is not None:
+        problem.question_types = await _load_by_ids(
+            session, QuestionType, data.question_type_ids, "题型"
+        )
+    if data.technique_ids is not None:
+        problem.techniques = await _load_by_ids(session, Technique, data.technique_ids, "技巧")
+    if data.solutions is not None:
+        problem.solutions.clear()
+        for s in data.solutions:
+            problem.solutions.append(Solution(**s.model_dump()))
+
+    await session.commit()
+    return await get_problem(session, problem.id)
+
+
+async def delete_problem(session: AsyncSession, problem: Problem) -> None:
+    await session.delete(problem)
+    await session.commit()

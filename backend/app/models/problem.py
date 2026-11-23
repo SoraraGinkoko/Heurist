@@ -1,0 +1,73 @@
+from datetime import datetime
+
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.models.base import Base
+from app.models.associations import (
+    problem_knowledge_points,
+    problem_question_types,
+    problem_techniques,
+)
+
+
+class Problem(Base):
+    __tablename__ = "problems"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    subject_id: Mapped[int | None] = mapped_column(
+        ForeignKey("subjects.id", ondelete="SET NULL"), nullable=True
+    )
+    chapter_id: Mapped[int | None] = mapped_column(
+        ForeignKey("chapters.id", ondelete="SET NULL"), nullable=True
+    )
+    content: Mapped[str] = mapped_column(Text)
+    difficulty: Mapped[int] = mapped_column(Integer, default=3)
+    source_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    pdf_file: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    page_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    answer: Mapped[str | None] = mapped_column(Text, nullable=True)
+    analysis: Mapped[str | None] = mapped_column(Text, nullable=True)
+    review_status: Mapped[str] = mapped_column(String(20), default="draft")
+    is_favorite: Mapped[bool] = mapped_column(Boolean, default=False)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+    subject: Mapped["Subject | None"] = relationship()  # noqa: F821
+    chapter: Mapped["Chapter | None"] = relationship()  # noqa: F821
+    solutions: Mapped[list["Solution"]] = relationship(
+        back_populates="problem",
+        cascade="all, delete-orphan",
+        order_by="Solution.sort_order",
+    )
+    knowledge_points: Mapped[list["KnowledgePoint"]] = relationship(  # noqa: F821
+        secondary=problem_knowledge_points
+    )
+    question_types: Mapped[list["QuestionType"]] = relationship(  # noqa: F821
+        secondary=problem_question_types
+    )
+    techniques: Mapped[list["Technique"]] = relationship(  # noqa: F821
+        secondary=problem_techniques
+    )
+
+
+class Solution(Base):
+    __tablename__ = "solutions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    problem_id: Mapped[int] = mapped_column(ForeignKey("problems.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(20), default="recommended")  # recommended | alternative
+    title: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    content: Mapped[str] = mapped_column(Text)
+    is_verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    feedback: Mapped[str | None] = mapped_column(Text, nullable=True)
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+    problem: Mapped["Problem"] = relationship(back_populates="solutions")

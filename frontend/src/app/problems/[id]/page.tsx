@@ -1,0 +1,169 @@
+"use client";
+
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { api } from "@/lib/api";
+import type { Problem } from "@/lib/types";
+import { RichMath } from "@/components/Latex";
+import { ProblemForm } from "@/components/ProblemForm";
+
+const REVIEW_LABELS: Record<string, string> = {
+  draft: "草稿",
+  pending: "待审核",
+  confirmed: "已确认",
+};
+
+export default function ProblemDetailPage() {
+  const params = useParams<{ id: string }>();
+  const router = useRouter();
+  const id = Number(params.id);
+
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    api.problems
+      .get(id)
+      .then(setProblem)
+      .catch((e) => setError(e.message));
+  }, [id]);
+
+  const handleDelete = async () => {
+    if (!confirm("确定删除这道题？此操作不可恢复。")) return;
+    try {
+      await api.problems.remove(id);
+      router.push("/problems");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  if (error) return <p className="rounded bg-red-50 p-4 text-sm text-red-600">{error}</p>;
+  if (!problem) return <p className="text-sm text-gray-400">加载中…</p>;
+
+  if (editing) {
+    return (
+      <div>
+        <div className="flex items-center justify-between">
+          <h1 className="text-2xl font-bold">编辑题目 #{problem.id}</h1>
+          <button className="text-sm text-gray-500 hover:underline" onClick={() => setEditing(false)}>
+            取消编辑
+          </button>
+        </div>
+        <div className="mt-6">
+          <ProblemForm initial={problem} />
+        </div>
+      </div>
+    );
+  }
+
+  const meta = [
+    ["科目", problem.subject_id ? `#${problem.subject_id}` : "—"],
+    ["章节", problem.chapter_id ? `#${problem.chapter_id}` : "—"],
+    ["来源", problem.source_name || "—"],
+    ["PDF", problem.pdf_file || "—"],
+    ["页码", problem.page_number ? String(problem.page_number) : "—"],
+  ];
+
+  return (
+    <div className="max-w-3xl">
+      <div className="flex items-start justify-between">
+        <div>
+          <h1 className="text-2xl font-bold">题目 #{problem.id}</h1>
+          <div className="mt-1 flex items-center gap-2 text-sm text-gray-500">
+            <span className="rounded bg-gray-100 px-2 py-0.5">{REVIEW_LABELS[problem.review_status] ?? problem.review_status}</span>
+            <span>难度 {problem.difficulty}</span>
+            {problem.is_favorite && <span className="text-yellow-500">★ 已收藏</span>}
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <button className="rounded border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50" onClick={() => setEditing(true)}>
+            编辑
+          </button>
+          <button className="rounded border border-red-200 px-3 py-1.5 text-sm text-red-600 hover:bg-red-50" onClick={handleDelete}>
+            删除
+          </button>
+        </div>
+      </div>
+
+      <section className="mt-5 rounded-lg border border-gray-200 bg-white p-5">
+        <div className="mb-2 text-xs font-medium uppercase text-gray-400">题干</div>
+        <RichMath text={problem.content} />
+      </section>
+
+      {problem.answer && (
+        <section className="mt-3 rounded-lg border border-gray-200 bg-white p-5">
+          <div className="mb-2 text-xs font-medium uppercase text-gray-400">答案</div>
+          <RichMath text={problem.answer} />
+        </section>
+      )}
+
+      {problem.analysis && (
+        <section className="mt-3 rounded-lg border border-gray-200 bg-white p-5">
+          <div className="mb-2 text-xs font-medium uppercase text-gray-400">解析</div>
+          <RichMath text={problem.analysis} />
+        </section>
+      )}
+
+      {problem.solutions.length > 0 && (
+        <section className="mt-3 space-y-3">
+          <div className="text-sm font-medium text-gray-700">解法（{problem.solutions.length}）</div>
+          {problem.solutions.map((s) => (
+            <div key={s.id} className="rounded-lg border border-gray-200 bg-white p-5">
+              <div className="mb-2 flex items-center gap-2 text-sm">
+                <span className={s.kind === "recommended" ? "rounded bg-blue-50 px-2 py-0.5 text-blue-700" : "rounded bg-gray-100 px-2 py-0.5 text-gray-600"}>
+                  {s.kind === "recommended" ? "推荐解法" : "备选解法"}
+                </span>
+                {s.title && <span className="font-medium">{s.title}</span>}
+                {s.is_verified && <span className="text-green-600">✓ 已确认</span>}
+              </div>
+              <RichMath text={s.content} />
+            </div>
+          ))}
+        </section>
+      )}
+
+      <section className="mt-4 rounded-lg border border-gray-200 bg-white p-5">
+        <div className="mb-2 text-sm font-medium text-gray-700">元信息</div>
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
+          {meta.map(([k, v]) => (
+            <div key={k} className="flex gap-2">
+              <dt className="w-16 text-gray-400">{k}</dt>
+              <dd className="text-gray-700">{v}</dd>
+            </div>
+          ))}
+        </dl>
+        {problem.knowledge_points.length > 0 && (
+          <div className="mt-3 text-sm">
+            <span className="text-gray-400">知识点：</span>
+            {problem.knowledge_points.map((k) => k.name).join("、")}
+          </div>
+        )}
+        {problem.question_types.length > 0 && (
+          <div className="mt-1 text-sm">
+            <span className="text-gray-400">题型：</span>
+            {problem.question_types.map((t) => t.name).join("、")}
+          </div>
+        )}
+        {problem.techniques.length > 0 && (
+          <div className="mt-1 text-sm">
+            <span className="text-gray-400">技巧：</span>
+            {problem.techniques.map((t) => t.name).join("、")}
+          </div>
+        )}
+        {problem.note && (
+          <div className="mt-3 text-sm">
+            <span className="text-gray-400">备注：</span>
+            {problem.note}
+          </div>
+        )}
+      </section>
+
+      <div className="mt-4">
+        <Link href="/problems" className="text-sm text-blue-600 hover:underline">← 返回题库</Link>
+      </div>
+    </div>
+  );
+}

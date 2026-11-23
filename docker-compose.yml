@@ -1,0 +1,22 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: mathpilot-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-mathpilot}
+      POSTGRES_USER: ${POSTGRES_USER:-mathpilot}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mathpilot}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - mathpilot_pgdata:/var/lib/postgresql/data
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mathpilot} -d ${POSTGRES_DB:-mathpilot}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  mathpilot_pgdata:

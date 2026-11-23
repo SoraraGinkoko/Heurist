@@ -1,0 +1,89 @@
+import type {
+  Chapter,
+  KnowledgePoint,
+  Problem,
+  ProblemList,
+  QuestionType,
+  Subject,
+  Technique,
+} from "./types";
+
+const BASE = process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:8000/api";
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${BASE}${path}`, {
+    headers: { "Content-Type": "application/json" },
+    ...init,
+  });
+  if (!res.ok) {
+    let detail = `HTTP ${res.status}`;
+    try {
+      const body = await res.json();
+      if (body?.detail) {
+        detail = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail);
+      }
+    } catch {
+      // ignore parse errors
+    }
+    throw new Error(detail);
+  }
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
+export interface ProblemFilters {
+  page?: number;
+  page_size?: number;
+  q?: string;
+  subject_id?: number | null;
+  chapter_id?: number | null;
+  knowledge_point_id?: number | null;
+  question_type_id?: number | null;
+  difficulty?: number | null;
+  review_status?: string | null;
+  is_favorite?: boolean | null;
+}
+
+export const api = {
+  problems: {
+    list: (filters: ProblemFilters) => {
+      const qs = new URLSearchParams();
+      Object.entries(filters).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && v !== "") qs.set(k, String(v));
+      });
+      return request<ProblemList>(`/problems?${qs.toString()}`);
+    },
+    get: (id: number) => request<Problem>(`/problems/${id}`),
+    create: (data: Record<string, unknown>) =>
+      request<Problem>("/problems", { method: "POST", body: JSON.stringify(data) }),
+    update: (id: number, data: Record<string, unknown>) =>
+      request<Problem>(`/problems/${id}`, { method: "PUT", body: JSON.stringify(data) }),
+    remove: (id: number) => request<void>(`/problems/${id}`, { method: "DELETE" }),
+  },
+  taxonomy: {
+    subjects: () => request<Subject[]>("/taxonomy/subjects"),
+    chapters: () => request<Chapter[]>("/taxonomy/chapters"),
+    knowledgePoints: () => request<KnowledgePoint[]>("/taxonomy/knowledge-points"),
+    questionTypes: () => request<QuestionType[]>("/taxonomy/question-types"),
+    createKnowledgePoint: (data: Record<string, unknown>) =>
+      request<KnowledgePoint>("/taxonomy/knowledge-points", {
+        method: "POST",
+        body: JSON.stringify(data),
+      }),
+    deleteKnowledgePoint: (id: number) =>
+      request<void>(`/taxonomy/knowledge-points/${id}`, { method: "DELETE" }),
+    createQuestionType: (data: Record<string, unknown>) =>
+      request<QuestionType>("/taxonomy/question-types", {
+        method: "POST",
+        body: JSON.stringify(data),
+      }),
+    deleteQuestionType: (id: number) =>
+      request<void>(`/taxonomy/question-types/${id}`, { method: "DELETE" }),
+  },
+  techniques: {
+    list: () => request<Technique[]>("/techniques"),
+    create: (data: Record<string, unknown>) =>
+      request<Technique>("/techniques", { method: "POST", body: JSON.stringify(data) }),
+    remove: (id: number) => request<void>(`/techniques/${id}`, { method: "DELETE" }),
+  },
+};

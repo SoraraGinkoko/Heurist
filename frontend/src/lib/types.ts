@@ -1,0 +1,86 @@
+export interface Subject {
+  id: number;
+  name: string;
+  sort_order: number;
+}
+
+export interface Chapter {
+  id: number;
+  subject_id: number;
+  name: string;
+  sort_order: number;
+}
+
+export interface KnowledgePoint {
+  id: number;
+  chapter_id: number;
+  parent_id: number | null;
+  name: string;
+  sort_order: number;
+  children?: KnowledgePoint[];
+}
+
+export interface QuestionType {
+  id: number;
+  parent_id: number | null;
+  name: string;
+  sort_order: number;
+  children?: QuestionType[];
+}
+
+export interface Technique {
+  id: number;
+  name: string;
+  recognition_features?: string | null;
+  applicability_conditions?: string | null;
+  core_strategy?: string | null;
+  steps?: string | null;
+  limitations?: string | null;
+  pitfalls?: string | null;
+  question_type_ids?: number[];
+}
+
+export interface SolutionIn {
+  kind: string;
+  title?: string | null;
+  content: string;
+  is_verified?: boolean;
+  sort_order?: number;
+}
+
+export interface SolutionOut {
+  id: number;
+  kind: string;
+  title?: string | null;
+  content: string;
+  is_verified: boolean;
+  feedback?: string | null;
+  sort_order: number;
+}
+
+export interface Problem {
+  id: number;
+  subject_id: number | null;
+  chapter_id: number | null;
+  content: string;
+  difficulty: number;
+  source_name?: string | null;
+  pdf_file?: string | null;
+  page_number?: number | null;
+  answer?: string | null;
+  analysis?: string | null;
+  review_status: string;
+  is_favorite: boolean;
+  note?: string | null;
+  created_at: string;
+  updated_at: string;
+  solutions: SolutionOut[];
+  knowledge_points: KnowledgePoint[];
+  question_types: QuestionType[];
+  techniques: Technique[];
+}
+
+export interface ProblemList {
+  total: number;
+  items: Problem[];
+}
