@@ -1,8 +1,9 @@
 """PDF → 结构化题目 的导入管线。
 
-流程：提取每页文本 → 逐页调用模型（带规则）→ 汇总结构化结果。
+流程：提取每页文本 → 逐页调用模型（带规则）→ 跨页合并重复 → 汇总结构化结果。
 扫描页暂不支持，标记为错误返回。
 """
+import difflib
 import logging
 
 from app.services.llm import chat_json
@@ -12,12 +13,85 @@ from app.services.prompt import SYSTEM_PROMPT, build_user_prompt
 logger = logging.getLogger("import")
 
 
-async def analyze_pdf(
-    path: str,
-    kp_names: list[str],
-    qt_names: list[str],
-    pages=None,
-) -> dict:
+def _norm_content(content: str) -> str:
+    t = (content or "").lower()
+    for a, b in [
+        ("\\displaystyle", ""),
+        ("\\dfrac", "\\frac"),
+        ("\\left", ""),
+        ("\\right", ""),
+        ("$", ""),
+        (" ", ""),
+        ("\n", ""),
+        ("\t", ""),
+    ]:
+        t = t.replace(a, b)
+    return t
+
+
+def _similar(a: str, b: str) -> float:
+    return difflib.SequenceMatcher(None, a, b).ratio()
+
+
+def _is_incomplete(p: dict) -> bool:
+    return not p.get("answer") and not p.get("solutions")
+
+
+def _looks_like_solution(content: str) -> bool:
+    return (content or "").strip().startswith("解")
+
+
+def merge_cross_page(results: list[dict], threshold: float = 0.5) -> list[dict]:
+    """跨页去重，处理两类边界问题：
+
+    1. 某页首个"题目"其实是上一页最后一题的解答（以「解」开头）→ 并入上一题。
+    2. 题面在页尾、解答在次页开头，模型两页各输出一次 → 内容相似且至少一题不完整时合并。
+    """
+    for i in range(1, len(results)):
+        prev = results[i - 1].get("problems") or []
+        cur = results[i].get("problems") or []
+        if not prev or not cur:
+            continue
+        last_prev, first_cur = prev[-1], cur[0]
+
+        # 情况 1：解答泄漏成一题
+        if _looks_like_solution(first_cur.get("content", "")):
+            last_prev.setdefault("solutions", []).append(
+                {"kind": "recommended", "title": None, "content": first_cur.get("content", "")}
+            )
+            cur.pop(0)
+            logger.info("跨页合并（解答并入）：page %d 首题并入 page %d 末题", results[i]["page"], results[i - 1]["page"])
+            continue
+
+        # 情况 2：跨页重复
+        a = _norm_content(last_prev.get("content", ""))
+        b = _norm_content(first_cur.get("content", ""))
+        if not a or not b:
+            continue
+        if (_is_incomplete(last_prev) or _is_incomplete(first_cur)) and _similar(a, b) > threshold:
+            if first_cur.get("answer") and not last_prev.get("answer"):
+                last_prev["answer"] = first_cur["answer"]
+            if first_cur.get("analysis") and not last_prev.get("analysis"):
+                last_prev["analysis"] = first_cur["analysis"]
+            if first_cur.get("solutions"):
+                last_prev.setdefault("solutions", []).extend(first_cur["solutions"])
+            if last_prev.get("confidence") is None and first_cur.get("confidence") is not None:
+                last_prev["confidence"] = first_cur["confidence"]
+            cur.pop(0)
+            logger.info("跨页合并（重复）：page %d 末题与 page %d 首题", results[i - 1]["page"], results[i]["page"])
+    return results
+
+
+def flatten(result: dict) -> list[dict]:
+    problems: list[dict] = []
+    for r in result["results"]:
+        for p in r["problems"]:
+            p["source_page"] = r["page"]
+            problems.append(p)
+    return problems
+
+
+async def analyze_pdf(path: str, kp_names: list[str], qt_names: list[str], pages=None) -> dict:
     pages = pages if pages is not None else extract_pdf(path)
     results: list[dict] = []
 
@@ -41,4 +115,5 @@ async def analyze_pdf(
             logger.exception("page %d 解析失败", pg.page)
             results.append({"page": pg.page, "problems": [], "error": str(e)})
 
+    results = merge_cross_page(results)
     return {"pages": len(pages), "results": results}

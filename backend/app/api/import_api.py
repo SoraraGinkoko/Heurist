@@ -1,8 +1,10 @@
-"""PDF 导入 API：analyze（解析） + commit（入库）。"""
+"""PDF 导入 API：analyze（解析 + 页面截图） + commit（入库）。"""
 import logging
 import os
+import uuid
 from pathlib import Path
 
+import pymupdf
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,7 +13,7 @@ from app.db import get_db
 from app.models import KnowledgePoint, QuestionType
 from app.schemas.import_ import ImportCommitRequest
 from app.schemas.problem import ProblemCreate, SolutionIn
-from app.services.import_pipeline import analyze_pdf
+from app.services.import_pipeline import analyze_pdf, flatten
 from app.services.problems import create_problem
 
 logger = logging.getLogger("import")
@@ -73,24 +75,32 @@ async def analyze(file: UploadFile = File(...), db: AsyncSession = Depends(get_d
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="请上传 PDF 文件")
 
-    safe_name = os.path.basename(file.filename)
-    path = UPLOAD_DIR / safe_name
-    path.write_bytes(await file.read())
+    upload_id = uuid.uuid4().hex
+    upload_dir = UPLOAD_DIR / upload_id
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    pdf_path = upload_dir / "original.pdf"
+    pdf_path.write_bytes(await file.read())
+
+    # 渲染每页为 PNG（供审核界面左侧对照）
+    doc = pymupdf.open(pdf_path)
+    for i in range(doc.page_count):
+        pix = doc[i].get_pixmap(dpi=150)
+        pix.save(str(upload_dir / f"p{i + 1:03d}.png"))
+    logger.info("upload %s: %d pages rendered", upload_id, doc.page_count)
 
     kp_names, qt_names = await _tag_names(db)
-    result = await analyze_pdf(str(path), kp_names, qt_names)
+    result = await analyze_pdf(str(pdf_path), kp_names, qt_names)
 
-    problems: list[dict] = []
-    errors: list[dict] = []
-    for r in result["results"]:
-        if r.get("error"):
-            errors.append({"page": r["page"], "error": r["error"]})
-        for p in r["problems"]:
-            p["source_page"] = r["page"]
-            problems.append(p)
+    problems = _dedupe(flatten(result))
+    errors = [{"page": r["page"], "error": r["error"]} for r in result["results"] if r.get("error")]
 
-    problems = _dedupe(problems)
-    return {"pages": result["pages"], "problems": problems, "errors": errors, "pdf_file": safe_name}
+    return {
+        "upload_id": upload_id,
+        "pdf_file": os.path.basename(file.filename),
+        "pages": result["pages"],
+        "problems": problems,
+        "errors": errors,
+    }
 
 
 @router.post("/commit")
