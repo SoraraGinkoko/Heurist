@@ -12,6 +12,14 @@ class Settings(BaseSettings):
     database_url: str = "sqlite+aiosqlite:///./mathpilot.db"
     cors_origins: str = "http://localhost:3000"
 
+    # AI 模型（OpenAI 兼容协议；默认 DeepSeek，可换供应商只改这几项）
+    llm_base_url: str = "https://api.deepseek.com/v1"
+    llm_api_key: str = ""
+    llm_model: str = "deepseek-chat"
+    llm_temperature: float = 0.0
+    llm_timeout: float = 180.0
+    llm_max_retries: int = 2
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
