@@ -31,13 +31,18 @@ export interface QuestionType {
 export interface Technique {
   id: number;
   name: string;
+  category?: string | null;
   recognition_features?: string | null;
   applicability_conditions?: string | null;
   core_strategy?: string | null;
   steps?: string | null;
-  limitations?: string | null;
   pitfalls?: string | null;
+  review_status: string;
+  knowledge_point_ids?: number[];
   question_type_ids?: number[];
+  problem_ids?: number[];
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface SolutionIn {

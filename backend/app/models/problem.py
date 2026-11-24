@@ -50,7 +50,7 @@ class Problem(Base):
         secondary=problem_question_types
     )
     techniques: Mapped[list["Technique"]] = relationship(  # noqa: F821
-        secondary=problem_techniques
+        secondary=problem_techniques, back_populates="problems"
     )
 
 

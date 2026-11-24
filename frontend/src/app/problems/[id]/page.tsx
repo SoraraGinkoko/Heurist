@@ -22,6 +22,8 @@ export default function ProblemDetailPage() {
   const [problem, setProblem] = useState<Problem | null>(null);
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [extracting, setExtracting] = useState(false);
+  const [strategyMsg, setStrategyMsg] = useState<string | null>(null);
 
   useEffect(() => {
     api.problems
@@ -37,6 +39,26 @@ export default function ProblemDetailPage() {
       router.push("/problems");
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const handleExtract = async () => {
+    setExtracting(true);
+    setStrategyMsg(null);
+    try {
+      const r = await api.techniques.extractFromProblem(id);
+      if (r.created.length > 0) {
+        const names = r.created.map((c) => c.name).join("、");
+        setStrategyMsg(`提取到 ${r.created.length} 条候选策略：${names}（已进「策略库」待审核）`);
+      } else {
+        setStrategyMsg(
+          `未提取到可复用策略${r.skipped.length > 0 ? `（${r.skipped.length} 条被判为仅本题适用）` : ""}`,
+        );
+      }
+    } catch (e) {
+      setStrategyMsg(e instanceof Error ? e.message : String(e));
+    } finally {
+      setExtracting(false);
     }
   };
 
@@ -79,6 +101,13 @@ export default function ProblemDetailPage() {
           </div>
         </div>
         <div className="flex items-center gap-2">
+          <button
+            className="rounded border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50"
+            disabled={extracting}
+            onClick={handleExtract}
+          >
+            {extracting ? "提取中…" : "提取策略"}
+          </button>
           <button className="rounded border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50" onClick={() => setEditing(true)}>
             编辑
           </button>
@@ -87,6 +116,10 @@ export default function ProblemDetailPage() {
           </button>
         </div>
       </div>
+
+      {strategyMsg && (
+        <p className="mt-2 rounded bg-blue-50 p-2 text-sm text-blue-700">{strategyMsg}</p>
+      )}
 
       <section className="mt-5 rounded-lg border border-gray-200 bg-white p-5">
         <div className="mb-2 text-xs font-medium uppercase text-gray-400">题干</div>

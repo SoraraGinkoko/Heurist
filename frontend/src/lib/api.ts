@@ -81,9 +81,23 @@ export const api = {
       request<void>(`/taxonomy/question-types/${id}`, { method: "DELETE" }),
   },
   techniques: {
-    list: () => request<Technique[]>("/techniques"),
+    list: (reviewStatus?: string) =>
+      request<Technique[]>(
+        reviewStatus ? `/techniques?review_status=${encodeURIComponent(reviewStatus)}` : "/techniques",
+      ),
     create: (data: Record<string, unknown>) =>
       request<Technique>("/techniques", { method: "POST", body: JSON.stringify(data) }),
+    update: (id: number, data: Record<string, unknown>) =>
+      request<Technique>(`/techniques/${id}`, { method: "PUT", body: JSON.stringify(data) }),
+    review: (id: number, status: string) =>
+      request<Technique>(`/techniques/${id}/review?status=${encodeURIComponent(status)}`, {
+        method: "POST",
+      }),
     remove: (id: number) => request<void>(`/techniques/${id}`, { method: "DELETE" }),
+    extractFromProblem: (problemId: number) =>
+      request<{
+        created: { id: number; name: string; category: string }[];
+        skipped: { name: string; scope: string; reason: string }[];
+      }>(`/techniques/extract-from-problem/${problemId}`, { method: "POST" }),
   },
 };

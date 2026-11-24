@@ -4,7 +4,11 @@ from sqlalchemy import DateTime, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
-from app.models.associations import technique_knowledge_points, technique_question_types
+from app.models.associations import (
+    problem_techniques,
+    technique_knowledge_points,
+    technique_question_types,
+)
 
 # 策略审核状态
 REVIEW_STATUSES = (
@@ -33,7 +37,6 @@ class Technique(Base):
     core_strategy: Mapped[str | None] = mapped_column(Text, nullable=True)
     steps: Mapped[str | None] = mapped_column(Text, nullable=True)
     pitfalls: Mapped[str | None] = mapped_column(Text, nullable=True)
-    source: Mapped[str | None] = mapped_column(Text, nullable=True)
     review_status: Mapped[str] = mapped_column(String(20), default="pending_review")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
@@ -45,4 +48,8 @@ class Technique(Base):
     )
     knowledge_points: Mapped[list["KnowledgePoint"]] = relationship(  # noqa: F821
         secondary=technique_knowledge_points
+    )
+    # 支持案例：使用该策略的题目（来源/证据链）
+    problems: Mapped[list["Problem"]] = relationship(  # noqa: F821
+        secondary=problem_techniques, back_populates="techniques"
     )

@@ -7,10 +7,16 @@ from app.db import get_db
 from app.models import KnowledgePoint, QuestionType, Technique
 from app.models.technique import REVIEW_STATUSES
 from app.schemas.technique import TechniqueCreate, TechniqueOut, TechniqueUpdate
+from app.services import problems as problem_service
+from app.services.strategy_extract import extract_from_problem
 
 router = APIRouter()
 
-_LOAD = (selectinload(Technique.knowledge_points), selectinload(Technique.question_types))
+_LOAD = (
+    selectinload(Technique.knowledge_points),
+    selectinload(Technique.question_types),
+    selectinload(Technique.problems),
+)
 
 
 def _to_out(t: Technique) -> TechniqueOut:
@@ -23,12 +29,12 @@ def _to_out(t: Technique) -> TechniqueOut:
         core_strategy=t.core_strategy,
         steps=t.steps,
         pitfalls=t.pitfalls,
-        source=t.source,
         review_status=t.review_status,
         created_at=t.created_at,
         updated_at=t.updated_at,
         knowledge_point_ids=[k.id for k in t.knowledge_points],
         question_type_ids=[q.id for q in t.question_types],
+        problem_ids=[p.id for p in t.problems],
     )
 
 
@@ -104,3 +110,44 @@ async def delete_technique(technique_id: int, db: AsyncSession = Depends(get_db)
         raise HTTPException(status_code=404, detail="策略不存在")
     await db.delete(technique)
     await db.commit()
+
+
+@router.post("/extract-from-problem/{problem_id}")
+async def extract_from_problem_endpoint(problem_id: int, db: AsyncSession = Depends(get_db)):
+    """从一道题的解析中提取候选策略，保存为 pending_review 并关联原题。"""
+    problem = await problem_service.get_problem(db, problem_id)
+    if problem is None:
+        raise HTTPException(status_code=404, detail="题目不存在")
+
+    candidates = await extract_from_problem(problem)
+    created: list[Technique] = []
+    skipped: list[dict] = []
+    for c in candidates:
+        name = (c.get("name") or "").strip()
+        scope = c.get("scope") or ""
+        if not name or scope == "only_this":
+            skipped.append(
+                {"name": c.get("name"), "scope": scope, "reason": c.get("scope_reason")}
+            )
+            continue
+        technique = Technique(
+            name=name,
+            category="通用方法" if scope == "general" else "特定技巧",
+            recognition_features=c.get("recognition_features"),
+            applicability_conditions=c.get("applicability_conditions"),
+            core_strategy=c.get("core_strategy"),
+            steps=c.get("steps"),
+            pitfalls=c.get("pitfalls"),
+            review_status="pending_review",
+        )
+        technique.problems = [problem]
+        technique.knowledge_points = problem.knowledge_points
+        technique.question_types = problem.question_types
+        db.add(technique)
+        created.append(technique)
+
+    await db.commit()
+    return {
+        "created": [{"id": t.id, "name": t.name, "category": t.category} for t in created],
+        "skipped": skipped,
+    }

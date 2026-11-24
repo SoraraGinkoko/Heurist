@@ -134,3 +134,41 @@ def build_clean_user_prompt(
 【待整理文本】
 {chunk}
 """
+
+
+STRATEGY_EXTRACT_PROMPT = r"""你是一名考研数学教研专家，擅长从一道题的解题过程中提炼可复用的「解题策略」。
+
+## 任务
+输入是一道题（题干 + 解析）。请分析解析**实际使用的解题方法**，提炼候选策略。
+
+## 关键要求
+1. 从「解析实际怎么做的」提炼，不要从「题目属于什么题型」去套模板。
+2. 判断方法适用范围，写入 scope：
+   - general：通用方法（换元、放缩、构造、等价变形、利用常见结论等），可迁移到同类题；
+   - specific：特定技巧（针对某类结构的固定套路，条件明确）；
+   - only_this：仅适用本题的特殊构造。
+   **只有 general / specific 值得建策略；only_this 不要输出为策略。**
+3. 严禁编造解析里没有的步骤或结论；解析没体现的字段填 null。
+4. 一个解析里若用了多个独立方法，可提取多条策略。
+5. 只输出 JSON。
+
+## 输出格式
+{"strategies": [{
+  "name": "方法名",
+  "recognition_features": "识别特征：看到什么结构/条件就该想到它",
+  "applicability_conditions": "适用条件与限制",
+  "core_strategy": "核心做法（一句话）",
+  "steps": "操作步骤",
+  "pitfalls": "易错点 / 不适用情形",
+  "scope": "general | specific | only_this",
+  "scope_reason": "为什么判断它是通用/特定/仅本题"
+}]}"""
+
+
+def build_strategy_user_prompt(content: str, analysis: str) -> str:
+    return f"""【题目】
+{content}
+
+【解析】
+{analysis}
+"""
