@@ -91,9 +91,8 @@ async def solve_problem(db: AsyncSession, problem: Problem) -> dict:
     strategies = await retrieve_strategies(db, problem)
     briefs = [_brief(t) for t in strategies]
 
-    parsed = await parse_expression(problem.content)
-    parsed_text = (parsed.get("parsed") or "").strip() or problem.content
-    parsed_text = normalize_exponent_scope(parsed_text)
+    # 确定性正规化原文（不依赖模型解析，避免作用域被改错）
+    parsed_text = normalize_exponent_scope(problem.content) or problem.content
 
     messages = [
         {"role": "system", "content": SOLVE_PROMPT},
@@ -106,7 +105,7 @@ async def solve_problem(db: AsyncSession, problem: Problem) -> dict:
     record = SolveRecord(
         problem_id=problem.id,
         content=problem.content,
-        parsed=parsed.get("parsed"),
+        parsed=parsed_text,
         identified=data.get("identified"),
         used_techniques=data.get("used_techniques") or [],
         no_strategy=bool(data.get("no_strategy")),

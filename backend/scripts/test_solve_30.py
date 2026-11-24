@@ -40,8 +40,10 @@ async def solve_one(db, problem: Problem) -> dict:
     strategies = await retrieve_strategies(db, problem)
     briefs = [_brief(t) for t in strategies]
     parsed = await parse_expression(problem.content)
-    parsed_text = (parsed.get("parsed") or "").strip() or problem.content
-    parsed_text = normalize_exponent_scope(parsed_text)
+    # 确定性优先：用正规化后的原文
+    parsed_text = normalize_exponent_scope(problem.content)
+    if not parsed_text.strip():
+        parsed_text = problem.content
     messages = [
         {"role": "system", "content": SOLVE_PROMPT},
         {"role": "user", "content": build_solve_user_prompt(parsed_text, briefs)},
