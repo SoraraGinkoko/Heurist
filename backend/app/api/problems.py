@@ -1,9 +1,13 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
+from app.models import Problem
 from app.schemas.problem import ProblemCreate, ProblemListOut, ProblemOut, ProblemUpdate
 from app.services import problems as problem_service
+from app.services.dedup import find_duplicate_groups, group_similarity
 
 router = APIRouter()
 
@@ -36,6 +40,49 @@ async def list_problems(
         is_favorite=is_favorite,
     )
     return {"total": total, "items": items}
+
+
+@router.get("/duplicates")
+async def list_duplicates(
+    max_hamming: int = Query(3, ge=0, le=16),
+    db: AsyncSession = Depends(get_db),
+):
+    """纯算法扫描题库中的重复/近似重复题（不调用 AI）。"""
+    problems = list((await db.scalars(select(Problem).order_by(Problem.id))).all())
+    items = [
+        {
+            "id": p.id,
+            "content": p.content,
+            "source_name": p.source_name,
+            "review_status": p.review_status,
+            "created_at": p.created_at,
+        }
+        for p in problems
+    ]
+    groups = find_duplicate_groups(items, max_hamming=max_hamming)
+    return {
+        "total": len(items),
+        "groups": [
+            {"similarity": group_similarity(g, items), "problems": [items[i] for i in g]}
+            for g in groups
+        ],
+    }
+
+
+class DedupeDeleteIn(BaseModel):
+    problem_ids: list[int]
+
+
+@router.post("/dedupe/delete")
+async def dedupe_delete(data: DedupeDeleteIn, db: AsyncSession = Depends(get_db)):
+    deleted = 0
+    for pid in data.problem_ids:
+        problem = await problem_service.get_problem(db, pid)
+        if problem is None:
+            continue
+        await problem_service.delete_problem(db, problem)
+        deleted += 1
+    return {"deleted": deleted}
 
 
 @router.get("/{problem_id}", response_model=ProblemOut)

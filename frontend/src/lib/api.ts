@@ -61,6 +61,29 @@ export const api = {
     update: (id: number, data: Record<string, unknown>) =>
       request<Problem>(`/problems/${id}`, { method: "PUT", body: JSON.stringify(data) }),
     remove: (id: number) => request<void>(`/problems/${id}`, { method: "DELETE" }),
+    duplicates: (maxHamming?: number) =>
+      request<{
+        total: number;
+        groups: {
+          similarity: number;
+          problems: {
+            id: number;
+            content: string;
+            source_name: string | null;
+            review_status: string;
+            created_at: string;
+          }[];
+        }[];
+      }>(
+        `/problems/duplicates${
+          maxHamming != null ? `?max_hamming=${encodeURIComponent(String(maxHamming))}` : ""
+        }`,
+      ),
+    dedupeDelete: (problemIds: number[]) =>
+      request<{ deleted: number }>("/problems/dedupe/delete", {
+        method: "POST",
+        body: JSON.stringify({ problem_ids: problemIds }),
+      }),
   },
   taxonomy: {
     subjects: () => request<Subject[]>("/taxonomy/subjects"),
