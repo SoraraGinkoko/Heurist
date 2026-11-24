@@ -56,3 +56,7 @@ class Technique(Base):
     problems: Mapped[list["Problem"]] = relationship(  # noqa: F821
         secondary=problem_techniques, back_populates="techniques"
     )
+    # 统一证据（题目 / 讲义 / 笔记）
+    evidences: Mapped[list["TechniqueEvidence"]] = relationship(  # noqa: F821
+        cascade="all, delete-orphan"
+    )

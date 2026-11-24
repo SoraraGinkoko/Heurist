@@ -9,11 +9,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.db import SessionLocal, get_db
-from app.models import KnowledgePoint, Problem, QuestionType, Technique
+from app.models import DocumentChunk, KnowledgePoint, Problem, QuestionType, Technique
 from app.models.technique import REVIEW_STATUSES
 from app.schemas.technique import TechniqueCreate, TechniqueOut, TechniqueUpdate
 from app.services import problems as problem_service
 from app.services.app_settings import get_all as get_app_settings
+from app.services.lecture_extract import apply_lecture_strategies
 from app.services.strategy_extract import (
     apply_review_verdict,
     extract_and_apply,
@@ -39,6 +40,7 @@ def _to_out(t: Technique) -> TechniqueOut:
         id=t.id,
         name=t.name,
         category=t.category,
+        level=t.level,
         recognition_features=t.recognition_features,
         applicability_conditions=t.applicability_conditions,
         core_strategy=t.core_strategy,
@@ -370,3 +372,53 @@ async def ai_review_progress(task_id: str):
     if task is None:
         raise HTTPException(status_code=404, detail="任务不存在")
     return task
+
+
+LECTURE_CHUNK_TYPES = ("lecture_method", "definition", "theorem", "formula", "common_form")
+
+
+@router.post("/extract-from-chunk/{chunk_id}")
+async def extract_from_chunk_endpoint(chunk_id: int, db: AsyncSession = Depends(get_db)):
+    """从讲义块提取策略（三级抽象 + 归并 + 写讲义证据）。"""
+    chunk = await db.get(DocumentChunk, chunk_id)
+    if chunk is None:
+        raise HTTPException(status_code=404, detail="块不存在")
+    existing = await _load_existing(db)
+    result = await apply_lecture_strategies(db, chunk, existing)
+    return {
+        "created": [{"id": t.id, "name": t.name, "level": t.level} for t in result["created"]],
+        "merged": result["merged"],
+        "skipped": result["skipped"],
+    }
+
+
+@router.post("/extract-from-document/{document_id}")
+async def extract_from_document_endpoint(
+    document_id: int, db: AsyncSession = Depends(get_db)
+):
+    """批量：对文档中所有讲义类块提取策略。"""
+    chunks = list(
+        (
+            await db.scalars(
+                select(DocumentChunk)
+                .where(
+                    DocumentChunk.document_id == document_id,
+                    DocumentChunk.primary_type.in_(LECTURE_CHUNK_TYPES),
+                )
+                .order_by(DocumentChunk.order_index)
+            )
+        ).all()
+    )
+    if not chunks:
+        raise HTTPException(
+            status_code=400,
+            detail="该文档没有讲义类块（lecture_method/definition/theorem/formula）",
+        )
+    existing = await _load_existing(db)
+    created = merged = skipped = 0
+    for chunk in chunks:
+        result = await apply_lecture_strategies(db, chunk, existing)
+        created += len(result["created"])
+        merged += len(result["merged"])
+        skipped += len(result["skipped"])
+    return {"chunks": len(chunks), "created": created, "merged": merged, "skipped": skipped}

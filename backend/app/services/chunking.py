@@ -12,12 +12,20 @@ _IMPLICIT = re.compile(r"^\*\*\s*(\d+(?:\s+\d+)*)\s*[.．、]")
 
 # 顺序即优先级：命中越靠前越可能是主类型（MULTILINE 让 ^ 匹配每一行）
 _TYPE_RULES: list[tuple[str, re.Pattern[str]]] = [
-    ("problem", re.compile(r"例\s*\d|例题|【题】|^\s*\*\*\s*\d+|^\s*\d+[.．、]", re.M)),
+    # 题目：**1.** 加粗题号，或「数字. + 题目特征词」，避免把「1. 等价无穷小替换」误判成题目
+    (
+        "problem",
+        re.compile(
+            r"^\s*\*\*\s*\d+|^\s*\d+[.．、]\s*(?:设|求|证明|已知|计算|若|当|函数|方程|极限|不等式|\$)"
+            r"|例题|例\s*\d|【题】",
+            re.M,
+        ),
+    ),
     ("solution", re.compile(r"^\s*\*\*?\s*解|^\s*解\s*[析答]?\s*[:：]|^\s*证\s*[:：]|^\s*证明\s*[:：]|^\s*\*\*?\s*证", re.M)),
     ("definition", re.compile(r"定义|概念", re.M)),
     ("theorem", re.compile(r"定理|性质|推论|引理", re.M)),
-    ("formula", re.compile(r"公式|常用公式|公式表", re.M)),
-    ("lecture_method", re.compile(r"方法|技巧|总结|套路|注\s*[:：]|评注", re.M)),
+    ("formula", re.compile(r"公式|常用公式|公式表|等价无穷小", re.M)),
+    ("lecture_method", re.compile(r"方法|技巧|总结|套路|注\s*[:：]|评注|注意", re.M)),
     ("common_form", re.compile(r"常见形式|变形|标准形式", re.M)),
 ]
 

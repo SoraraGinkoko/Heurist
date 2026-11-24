@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Problem, Technique
+from app.models import Problem, Technique, TechniqueEvidence
 from app.services.llm import chat_json
 from app.services.prompt import (
     STRATEGY_EXTRACT_PROMPT,
@@ -86,11 +86,22 @@ async def extract_and_apply(
         if target is not None:
             if problem not in target.problems:
                 target.problems.append(problem)
+            db.add(
+                TechniqueEvidence(
+                    technique_id=target.id,
+                    evidence_type="problem",
+                    question_id=problem.id,
+                    weight=1.0,
+                    evidence_role="supporting",
+                    review_status="confirmed",
+                )
+            )
             merged.append({"id": target.id, "name": target.name})
             continue
 
         technique = Technique(
             name=name,
+            level="general" if scope == "general" else "specific",
             category="通用方法" if scope == "general" else "特定技巧",
             recognition_features=c.get("recognition_features"),
             applicability_conditions=c.get("applicability_conditions"),
@@ -103,6 +114,17 @@ async def extract_and_apply(
         technique.knowledge_points = problem.knowledge_points
         technique.question_types = problem.question_types
         db.add(technique)
+        await db.flush()
+        db.add(
+            TechniqueEvidence(
+                technique_id=technique.id,
+                evidence_type="problem",
+                question_id=problem.id,
+                weight=1.0,
+                evidence_role="supporting",
+                review_status="confirmed",
+            )
+        )
         created.append(technique)
         existing.append(technique)
         by_name[name] = technique

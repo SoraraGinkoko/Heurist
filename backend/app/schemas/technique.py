@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 class TechniqueCreate(BaseModel):
     name: str
     category: str | None = None
+    level: str = "specific"
     recognition_features: str | None = None
     applicability_conditions: str | None = None
     core_strategy: str | None = None
@@ -19,6 +20,7 @@ class TechniqueCreate(BaseModel):
 class TechniqueUpdate(BaseModel):
     name: str | None = None
     category: str | None = None
+    level: str | None = None
     recognition_features: str | None = None
     applicability_conditions: str | None = None
     core_strategy: str | None = None
@@ -35,6 +37,7 @@ class TechniqueOut(BaseModel):
     id: int
     name: str
     category: str | None
+    level: str = "specific"
     recognition_features: str | None
     applicability_conditions: str | None
     core_strategy: str | None

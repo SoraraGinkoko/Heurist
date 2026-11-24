@@ -234,6 +234,57 @@ def build_review_user_prompt(strategy_lines: str, cases: str) -> str:
 """
 
 
+LECTURE_STRATEGY_PROMPT = r"""你是一名考研数学教研专家。下面给出讲义中的一段内容（方法 / 总结 / 技巧类），以及【已有策略】列表。
+
+## 任务
+从讲义内容中提炼可复用的解题策略（最多 3 条），并判断抽象层级：
+- general：跨章节、跨题型可复用（如构造辅助函数）
+- specific：适用于某一类问题（如利用单调性证不等式）
+- single_question：只对本题有效（本题特殊构造）
+只有 general / specific 值得建策略；single_question 不要输出为策略。
+
+## 归并判断（重要）
+对照【已有策略】（id + 名称 + 核心做法 + 适用条件）：
+- 若为同一种方法（同义 / 更具体 / 更一般 / 包含关系），把该策略 id 填入 merge_into；
+- 否则 merge_into 填 null。
+- merge_reason 说明关系：相同 / 更具体 / 更一般 / 包含 / 无。
+
+## 要求
+1. 只提炼讲义明确讲授的方法，严禁编造。
+2. 识别特征 / 适用条件尽量具体，没有就填 null。
+3. 只输出 JSON。
+
+## 输出
+{"strategies": [{
+  "name": "...",
+  "level": "general | specific | single_question",
+  "core_strategy": "...",
+  "steps": "...",
+  "recognition_features": "...",
+  "applicability_conditions": "...",
+  "pitfalls": "...",
+  "merge_into": 12,
+  "merge_reason": "相同 | 更具体 | 更一般 | 包含 | 无"
+}]}"""
+
+
+def build_lecture_user_prompt(heading: str | None, content: str, existing: list[dict]) -> str:
+    lines = []
+    for e in existing[:80]:
+        lines.append(
+            f'#{e["id"]} {e["name"]} | 核心做法：{e.get("core_strategy") or "（无）"} '
+            f'| 适用条件：{e.get("applicability_conditions") or "（无）"}'
+        )
+    existing_text = "\n".join(lines) if lines else "（暂无）"
+    head = f"【{heading}】\n" if heading else ""
+    return f"""【讲义内容】
+{head}{content}
+
+【已有策略】
+{existing_text}
+"""
+
+
 def build_strategy_user_prompt(
     content: str, analysis: str, existing_names: list[str] | None = None
 ) -> str:
