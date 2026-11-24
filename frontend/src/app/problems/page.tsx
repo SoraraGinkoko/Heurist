@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import type { Chapter, KnowledgePoint, Problem, QuestionType, Subject } from "@/lib/types";
 import { RichMath } from "@/components/Latex";
 import { useTasks } from "@/components/TaskProvider";
+import { DedupePanel } from "@/components/DedupePanel";
 
 const REVIEW_LABELS: Record<string, string> = {
   draft: "草稿",
@@ -38,6 +39,7 @@ export default function ProblemsPage() {
   const [batchProgress, setBatchProgress] = useState(0);
   const [batchStage, setBatchStage] = useState("");
   const [batchMsg, setBatchMsg] = useState<string | null>(null);
+  const [showDedupe, setShowDedupe] = useState(false);
 
   const pageSize = 20;
 
@@ -132,9 +134,17 @@ export default function ProblemsPage() {
     <div>
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">题库</h1>
-        <Link href="/problems/new" className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">
-          + 新建题目
-        </Link>
+        <div className="flex items-center gap-2">
+          <button
+            className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+            onClick={() => setShowDedupe(true)}
+          >
+            去重扫描
+          </button>
+          <Link href="/problems/new" className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">
+            + 新建题目
+          </Link>
+        </div>
       </div>
 
       {/* 筛选栏 */}
@@ -267,6 +277,29 @@ export default function ProblemsPage() {
           </button>
         </div>
       </div>
+
+      {showDedupe && (
+        <div
+          className="fixed inset-0 z-40 flex items-start justify-center bg-black/40 p-6"
+          onClick={() => setShowDedupe(false)}
+        >
+          <div
+            className="w-full max-w-3xl rounded-xl bg-white p-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-lg font-bold">题库去重</h2>
+              <button
+                className="text-sm text-gray-500 hover:underline"
+                onClick={() => setShowDedupe(false)}
+              >
+                关闭
+              </button>
+            </div>
+            <DedupePanel onDeleted={load} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

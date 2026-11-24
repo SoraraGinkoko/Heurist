@@ -17,7 +17,7 @@ interface DupGroup {
   problems: DupProblem[];
 }
 
-export default function DedupePage() {
+export function DedupePanel({ onDeleted }: { onDeleted?: () => void }) {
   const [groups, setGroups] = useState<DupGroup[]>([]);
   const [total, setTotal] = useState(0);
   const [selected, setSelected] = useState<Set<number>>(new Set());
@@ -62,19 +62,15 @@ export default function DedupePage() {
       const r = await api.problems.dedupeDelete(Array.from(selected));
       setMsg(`已删除 ${r.deleted} 道题`);
       load();
+      onDeleted?.();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
   };
 
   return (
-    <div className="max-w-4xl">
-      <h1 className="text-2xl font-bold">题库去重</h1>
-      <p className="mt-1 text-sm text-gray-500">
-        纯算法扫描（归一化 + SimHash + 并查集），不调用 AI。默认保留每组第一题，其余勾选待删。
-      </p>
-
-      <div className="mt-4 flex flex-wrap items-center gap-2">
+    <div>
+      <div className="flex flex-wrap items-center gap-2">
         <button
           className="rounded-md bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-700 disabled:opacity-50"
           disabled={loading}
@@ -109,12 +105,12 @@ export default function DedupePage() {
       {error && <p className="mt-3 rounded bg-red-50 p-2 text-sm text-red-600">{error}</p>}
       {msg && <p className="mt-3 rounded bg-green-50 p-2 text-sm text-green-700">{msg}</p>}
 
-      <div className="mt-4 space-y-4">
+      <div className="mt-3 max-h-[55vh] space-y-3 overflow-y-auto pr-1">
         {groups.length === 0 && !loading && (
           <p className="text-sm text-gray-400">没有发现重复题目</p>
         )}
         {groups.map((g, gi) => (
-          <div key={gi} className="rounded-lg border border-gray-200 bg-white p-4">
+          <div key={gi} className="rounded-lg border border-gray-200 bg-white p-3">
             <div className="mb-2 flex items-center gap-2 text-xs text-gray-500">
               <span className="rounded bg-yellow-100 px-2 py-0.5 text-yellow-700">
                 相似度 {(g.similarity * 100).toFixed(0)}%
