@@ -1,0 +1,182 @@
+[
+  {
+    "id": 104,
+    "a_ok": true,
+    "b_ok": true,
+    "reason": "两个答案均选择选项B，与标准答案一致。"
+  },
+  {
+    "id": 105,
+    "a_ok": true,
+    "b_ok": true,
+    "reason": "两个答案均选择选项A，与标准答案一致。"
+  },
+  {
+    "id": 106,
+    "a_ok": true,
+    "b_ok": true,
+    "reason": "两个答案均选择 C，与标准答案一致。"
+  },
+  {
+    "id": 107,
+    "a_ok": true,
+    "b_ok": true,
+    "reason": "两个答案均为D，与标准答案完全一致。"
+  },
+  {
+    "id": 108,
+    "note": "B 出错",
+    "a_ok": null,
+    "b_ok": null
+  },
+  {
+    "id": 109,
+    "a_ok": true,
+    "b_ok": true,
+    "reason": "两个答案均为选项D，与标准答案一致。"
+  },
+  {
+    "id": 110,
+    "a_ok": true,
+    "b_ok": true,
+    "reason": "两个答案均为选项D，与标准答案一致。"
+  },
+  {
+    "id": 111,
+    "note": "无标准答案",
+    "a_ok": null,
+    "b_ok": null
+  },
+  {
+    "id": 112,
+    "a_ok": true,
+    "b_ok": true,
+    "reason": "两个答案都等于 -√2/6，与标准答案数学等价。"
+  },
+  {
+    "id": 113,
+    "a_ok": true,
+    "b_ok": true,
+    "reason": "两个答案均与标准答案完全一致，a=1，b=-4。"
+  },
+  {
+    "id": 114,
+    "a_ok": true,
+    "b_ok": true,
+    "reason": "两个答案均为2，与标准答案完全一致。"
+  },
+  {
+    "id": 115,
+    "a_ok": true,
+    "b_ok": true,
+    "reason": "两个答案均与标准答案完全相同，仅排版命令略有差异。"
+  },
+  {
+    "id": 116,
+    "a_ok": true,
+    "b_ok": true,
+    "reason": "两个答案均为 1/12，与标准答案完全一致。"
+  },
+  {
+    "id": 117,
+    "a_ok": true,
+    "b_ok": true,
+    "reason": "两个答案均为1/3，与标准答案数学等价。"
+  },
+  {
+    "id": 118,
+    "a_ok": true,
+    "b_ok": true,
+    "reason": "两个答案均为 e^2，与标准答案 e^2 数学等价。"
+  },
+  {
+    "id": 119,
+    "a_ok": true,
+    "b_ok": true,
+    "reason": "两个答案均等于 -1/6，与标准答案数学等价。"
+  },
+  {
+    "id": 120,
+    "a_ok": true,
+    "b_ok": true,
+    "reason": "两个答案均与标准答案 (C) 36 一致。"
+  },
+  {
+    "id": 121,
+    "a_ok": true,
+    "b_ok": true,
+    "reason": "两个答案均为2，与标准答案完全一致。"
+  },
+  {
+    "id": 122,
+    "a_ok": true,
+    "b_ok": true,
+    "reason": "两个答案均为1，与标准答案完全相同。"
+  },
+  {
+    "id": 123,
+    "a_ok": true,
+    "b_ok": true,
+    "reason": "两个答案均为选项B，与标准答案B一致。"
+  },
+  {
+    "id": 124,
+    "a_ok": true,
+    "b_ok": true,
+    "reason": "两个答案均为√2，与标准答案数学等价。"
+  },
+  {
+    "id": 125,
+    "a_ok": true,
+    "b_ok": true,
+    "reason": "两个答案都给出 e^{a-b} 并选择 (C)，与标准答案 C 等价。"
+  },
+  {
+    "id": 126,
+    "a_ok": false,
+    "b_ok": true,
+    "reason": "AI-A 答案为 0，与标准答案 1/(1-2a) 不等价；AI-B 与标准答案完全一致。"
+  },
+  {
+    "id": 127,
+    "a_ok": true,
+    "b_ok": true,
+    "reason": "两个答案均为选项B，且表达式相同，与标准答案等价。"
+  },
+  {
+    "id": 128,
+    "a_ok": true,
+    "b_ok": true,
+    "reason": "两个答案均为 c=1/2，与标准答案数学等价。"
+  },
+  {
+    "id": 129,
+    "a_ok": true,
+    "b_ok": true,
+    "reason": "两个答案均等于 1/e，与标准答案数学等价。"
+  },
+  {
+    "id": 130,
+    "a_ok": true,
+    "b_ok": true,
+    "reason": "两个答案均为1，与标准答案完全一致。"
+  },
+  {
+    "id": 131,
+    "a_ok": true,
+    "b_ok": true,
+    "reason": "两个AI答案均为(B)，与标准答案完全一致。"
+  },
+  {
+    "id": 132,
+    "a_ok": true,
+    "b_ok": true,
+    "reason": "两个答案均选择(B)，与标准答案一致。"
+  },
+  {
+    "id": 133,
+    "a_ok": true,
+    "b_ok": true,
+    "reason": "两个答案都给出极限值为3/2，与标准答案数学等价。"
+  }
+]

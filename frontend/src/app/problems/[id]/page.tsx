@@ -172,6 +172,12 @@ export default function ProblemDetailPage() {
               {solveResult.no_strategy && " · 无匹配策略（自由解答）"}
             </span>
           </div>
+          {solveResult.parsed && (
+            <div className="mb-2 rounded bg-white/70 p-2 text-sm">
+              <span className="text-gray-500">题目复述：</span>
+              <RichMath text={solveResult.parsed} />
+            </div>
+          )}
           {solveResult.identified && (
             <p className="mb-2 text-sm text-gray-700">识别：{solveResult.identified}</p>
           )}

@@ -326,6 +326,7 @@ export const api = {
     problem: (problemId: number) =>
       request<{
         record_id: number;
+        parsed: string | null;
         identified: string | null;
         used_techniques: number[] | null;
         no_strategy: boolean;
@@ -342,6 +343,7 @@ export const api = {
     latest: (problemId: number) =>
       request<{
         record_id: number;
+        parsed: string | null;
         identified: string | null;
         used_techniques: number[] | null;
         no_strategy: boolean;

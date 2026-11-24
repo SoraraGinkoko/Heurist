@@ -66,6 +66,7 @@ async def solve_problem(db: AsyncSession, problem: Problem) -> dict:
     record = SolveRecord(
         problem_id=problem.id,
         content=problem.content,
+        parsed=data.get("parsed"),
         identified=data.get("identified"),
         used_techniques=data.get("used_techniques") or [],
         no_strategy=bool(data.get("no_strategy")),
@@ -83,6 +84,7 @@ async def solve_problem(db: AsyncSession, problem: Problem) -> dict:
         "record_id": record.id,
         "problem_id": problem.id,
         "content": problem.content,
+        "parsed": record.parsed,
         "identified": record.identified,
         "used_techniques": record.used_techniques,
         "no_strategy": record.no_strategy,

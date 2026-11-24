@@ -16,6 +16,7 @@ class SolveRecord(Base):
         ForeignKey("problems.id", ondelete="SET NULL"), nullable=True
     )
     content: Mapped[str] = mapped_column(Text)
+    parsed: Mapped[str | None] = mapped_column(Text, nullable=True)
     identified: Mapped[str | None] = mapped_column(Text, nullable=True)
     used_techniques: Mapped[list | None] = mapped_column(JSON, nullable=True)
     no_strategy: Mapped[bool] = mapped_column(Boolean, default=False)

@@ -23,6 +23,7 @@ def _shape(
         "record_id": rec.id,
         "problem_id": rec.problem_id,
         "content": rec.content,
+        "parsed": rec.parsed,
         "identified": rec.identified,
         "used_techniques": rec.used_techniques or [],
         "no_strategy": rec.no_strategy,
