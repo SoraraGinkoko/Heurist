@@ -250,6 +250,23 @@ export const api = {
         chunks: number | null;
         error: string | null;
       }>(`/documents/import-pdf/progress/${taskId}`),
+    extractLectureAsync: (id: number) =>
+      request<{ task_id: string }>(`/documents/${id}/extract-lecture-async`, { method: "POST" }),
+    extractLectureProgress: (taskId: string) =>
+      request<{
+        status: string;
+        progress: number;
+        stage: string;
+        total: number;
+        result: {
+          strategies_created: number;
+          strategies_merged: number;
+          knowledge_contents: number;
+          new_kps: number;
+          chunks: number;
+        } | null;
+        error: string | null;
+      }>(`/documents/extract-lecture/progress/${taskId}`),
   },
   import: {
     commit: (data: Record<string, unknown>) =>

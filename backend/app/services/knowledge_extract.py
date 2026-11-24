@@ -41,12 +41,14 @@ async def extract_from_chunk(chunk: DocumentChunk, chapters: list[str]) -> list[
     return items
 
 
-async def apply_knowledge_contents(db: AsyncSession, chunk: DocumentChunk) -> dict:
+async def apply_content_items(
+    db: AsyncSession, chunk: DocumentChunk, items: list[dict]
+) -> dict:
+    """把已提取的内容条目写入知识点（供合并提取复用）。"""
     chapters = list((await db.scalars(select(Chapter).order_by(Chapter.sort_order))).all())
     existing_kps = list((await db.scalars(select(KnowledgePoint))).all())
     by_name = {k.name: k for k in existing_kps}
 
-    items = await extract_from_chunk(chunk, [c.name for c in chapters])
     created_kps: list[KnowledgePoint] = []
     added = 0
     skipped = 0
@@ -84,3 +86,9 @@ async def apply_knowledge_contents(db: AsyncSession, chunk: DocumentChunk) -> di
 
     await db.commit()
     return {"contents": added, "new_kps": created_kps, "skipped": skipped}
+
+
+async def apply_knowledge_contents(db: AsyncSession, chunk: DocumentChunk) -> dict:
+    chapters = list((await db.scalars(select(Chapter).order_by(Chapter.sort_order))).all())
+    items = await extract_from_chunk(chunk, [c.name for c in chapters])
+    return await apply_content_items(db, chunk, items)

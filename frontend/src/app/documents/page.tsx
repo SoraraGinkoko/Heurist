@@ -105,6 +105,30 @@ export default function DocumentsPage() {
     [track],
   );
 
+  const extractLectureAll = async (id: number) => {
+    setError(null);
+    setMsg(null);
+    try {
+      const start = await api.documents.extractLectureAsync(id);
+      track("doc-lecture", start.task_id, "讲义提取");
+      for (;;) {
+        await new Promise((r) => setTimeout(r, 2000));
+        const data = await api.documents.extractLectureProgress(start.task_id);
+        if (data.status === "done") {
+          const r = data.result;
+          setMsg(
+            `策略 新建 ${r?.strategies_created ?? 0} / 并入 ${r?.strategies_merged ?? 0}；` +
+              `知识点 内容 ${r?.knowledge_contents ?? 0} 条 / 新建 ${r?.new_kps ?? 0} 个`,
+          );
+          return;
+        }
+        if (data.status === "error") throw new Error(data.error ?? "提取失败");
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
   const upload = async (file: File) => {
     setBusy(true);
     setMsg(null);
@@ -269,6 +293,12 @@ export default function DocumentsPage() {
             onClick={() => loadProblems(docId)}
           >
             {loadingProblems ? "结构化中…" : "提取题目（结构化）"}
+          </button>
+          <button
+            className="rounded-md bg-indigo-600 px-3 py-1.5 text-sm text-white hover:bg-indigo-700"
+            onClick={() => extractLectureAll(docId)}
+          >
+            自动提取（策略+知识点）
           </button>
           <span className="text-xs text-gray-400">把该文档的题目块结构化到上方审核区</span>
         </div>

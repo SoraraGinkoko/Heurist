@@ -299,3 +299,85 @@ async def import_pdf_progress(task_id: str):
     if task is None:
         raise HTTPException(status_code=404, detail="任务不存在")
     return task
+
+
+async def _run_extract_lecture(task_id: str, document_id: int) -> None:
+    task = _DOC_TASKS[task_id]
+    try:
+        from app.models import Technique
+        from app.services.lecture_extract import apply_combined
+
+        async with SessionLocal() as db:
+            chunks = list(
+                (
+                    await db.scalars(
+                        select(DocumentChunk)
+                        .where(DocumentChunk.document_id == document_id)
+                        .order_by(DocumentChunk.order_index)
+                    )
+                ).all()
+            )
+            lecture_chunks = [
+                c
+                for c in chunks
+                if any(
+                    t in (c.tags or [])
+                    for t in ("lecture_method", "definition", "theorem", "formula", "common_form")
+                )
+            ]
+            total = len(lecture_chunks)
+            task["total"] = total
+            existing = list((await db.scalars(select(Technique).order_by(Technique.id))).all())
+            s_created = s_merged = 0
+            k_contents = k_new = 0
+
+            for i, c in enumerate(lecture_chunks, 1):
+                task["stage"] = f"提取 {i}/{total}（#{c.id}）"
+                task["progress"] = int(100 * (i - 1) / max(1, total))
+                r = await apply_combined(db, c, existing)
+                s_created += len(r["created"])
+                s_merged += len(r["merged"])
+                k_contents += r["knowledge"]["contents"]
+                k_new += len(r["knowledge"]["new_kps"])
+
+        task["status"] = "done"
+        task["progress"] = 100
+        task["stage"] = "完成"
+        task["result"] = {
+            "strategies_created": s_created,
+            "strategies_merged": s_merged,
+            "knowledge_contents": k_contents,
+            "new_kps": k_new,
+            "chunks": total,
+        }
+    except Exception as e:  # noqa: BLE001
+        logger.exception("批量提取讲义失败")
+        task["status"] = "error"
+        task["error"] = str(e)
+
+
+@router.post("/{document_id}/extract-lecture-async")
+async def extract_lecture_async(
+    document_id: int, db: AsyncSession = Depends(get_db)
+):
+    if await db.get(Document, document_id) is None:
+        raise HTTPException(status_code=404, detail="文档不存在")
+    task_id = uuid.uuid4().hex
+    _DOC_TASKS[task_id] = {
+        "status": "running",
+        "progress": 0,
+        "stage": "准备中…",
+        "total": 0,
+        "result": None,
+        "error": None,
+    }
+    asyncio.create_task(_run_extract_lecture(task_id, document_id))
+    return {"task_id": task_id}
+
+
+@router.get("/extract-lecture/progress/{task_id}")
+async def extract_lecture_progress(task_id: str):
+    task = _DOC_TASKS.get(task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="任务不存在")
+    return task

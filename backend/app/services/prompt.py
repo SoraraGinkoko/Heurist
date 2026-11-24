@@ -314,6 +314,57 @@ def build_knowledge_user_prompt(heading: str | None, content: str, chapters: lis
 """
 
 
+LECTURE_COMBINED_PROMPT = r"""你是一名考研数学教研专家。下面给出讲义中的一段内容，以及【已有策略】列表与【可选章节】。
+
+## 任务
+先判断这段内容能产出什么，再分别提取：
+1. 解题策略（方法 / 技巧 / 套路）→ strategies
+2. 知识点内容（定义 / 定理 / 性质 / 公式 / 等价形式 / 常见形式 / 备注）→ contents
+
+一段内容**可能两者都有**，也可能只有一种；都没有就分别输出空数组。
+
+## 策略提取
+- 判断层级：general（跨章节通用）/ specific（某类问题）/ single_question（仅本题）
+- 只有 general / specific 值得输出；single_question 不要输出
+- 对照【已有策略】：同一种方法（同义 / 更具体 / 更一般 / 包含）→ merge_into 填该 id，否则 null
+
+## 知识点提取
+- knowledge_point：规范名称（如「等价无穷小」「洛必达法则」）
+- chapter：从【可选章节】选最贴近的，没有就留空
+- content_type：definition | theorem | property | formula | equivalent_form | common_form | note
+- content：内容本身（LaTeX 可保留）
+
+## 要求
+只提炼内容里明确写出的，严禁编造。只输出 JSON。
+
+## 输出
+{"strategies": [{"name": "...", "level": "general|specific", "core_strategy": "...", "steps": "...", "recognition_features": "...", "applicability_conditions": "...", "pitfalls": "...", "merge_into": 12, "merge_reason": "相同|更具体|更一般|包含|无"}],
+ "contents": [{"knowledge_point": "...", "chapter": "...", "content_type": "definition", "content": "..."}]}"""
+
+
+def build_combined_user_prompt(
+    heading: str | None, content: str, existing: list[dict], chapters: list[str]
+) -> str:
+    lines = []
+    for e in existing[:80]:
+        lines.append(
+            f'#{e["id"]} {e["name"]} | 核心做法：{e.get("core_strategy") or "（无）"} '
+            f'| 适用条件：{e.get("applicability_conditions") or "（无）"}'
+        )
+    existing_text = "\n".join(lines) if lines else "（暂无）"
+    chap = "、".join(chapters) if chapters else "（暂无）"
+    head = f"【{heading}】\n" if heading else ""
+    return f"""【讲义内容】
+{head}{content}
+
+【已有策略】
+{existing_text}
+
+【可选章节】
+{chap}
+"""
+
+
 def build_strategy_user_prompt(
     content: str, analysis: str, existing_names: list[str] | None = None
 ) -> str:
