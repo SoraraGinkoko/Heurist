@@ -122,13 +122,21 @@ async def analyze_pdf(path: str, kp_names: list[str], qt_names: list[str], pages
 
 # ============ OCR/版面工具（MinerU）输出的 Markdown 管线 ============
 
-_QUESTION_SPLIT_RE = re.compile(r"(?m)^(?=\*\*\s*\d|##\s*\d)")
+# 题号切分：兼容 `1.`、`**1 .**`、`## 34.`、`四、`；`## 一、` 这类章节标题也会切开，随后被过滤掉
+_QUESTION_SPLIT_RE = re.compile(
+    r"(?m)^(?="
+    r"(?:\*\*\s*|##\s*)?\d+(?:\s+\d+)*\s*[.．、]"
+    r"|##\s*[一二三四五六七八九十]、"
+    r"|[一二三四五六七八九十]、"
+    r")"
+)
+_QUESTION_KEEP_RE = re.compile(r"^(?:(?:\*\*\s*|##\s*)?\d|[一二三四五六七八九十]、)")
 
 
 def split_markdown_questions(md: str) -> list[str]:
     """按题号切分 MinerU Markdown，返回每题（题干+解答）的文本块。"""
     parts = [p.strip() for p in _QUESTION_SPLIT_RE.split(md) if p.strip()]
-    return [p for p in parts if re.match(r"^(?:\*\*|##)\s*\d", p)]
+    return [p for p in parts if _QUESTION_KEEP_RE.match(p)]
 
 
 async def analyze_markdown(
