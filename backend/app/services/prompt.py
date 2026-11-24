@@ -1,10 +1,13 @@
 """AI 处理规则（Prompt 模板）。
 
-这是 PDF → 结构化题库的核心规则。会随真实样本迭代；改动时请更新 PROMPT_VERSION。
+- SYSTEM_PROMPT：用于「文本提取」得到的碎片化公式（旧方案）。
+- SYSTEM_PROMPT_CLEAN：用于 OCR/版面工具（MinerU）输出的干净 Markdown（推荐）。
+改动时请更新 PROMPT_VERSION。
 """
 
-PROMPT_VERSION = "v1"
+PROMPT_VERSION = "v2"
 
+# ---- 旧：碎片化文本 ----
 SYSTEM_PROMPT = r"""你是一名资深的考研数学教研助手，任务是把从 PDF 提取的原始文本整理成结构化的题库数据。
 
 ## 输入文本的特点（非常重要）
@@ -52,6 +55,48 @@ SYSTEM_PROMPT = r"""你是一名资深的考研数学教研助手，任务是把
 }"""
 
 
+# ---- 新：OCR/版面工具输出的干净 Markdown（推荐） ----
+SYSTEM_PROMPT_CLEAN = r"""你是一名资深的考研数学教研助手，负责把 OCR 工具从 PDF 识别出的 Markdown 文本整理成结构化题库。
+
+## 输入特点
+- 输入是 OCR / 版面识别工具（如 MinerU）输出的 Markdown。
+- 公式通常已是 LaTeX（行内 `$...$` 或独立的 `$$...$$`）。
+- 可能存在少量 OCR 小瑕疵，例如多余空格（`f x( )` 实为 `f(x)`）、题号里有空格（`**1 1 .**` 实为第 11 题）、符号错位（`sin 0 x =` 可能是 `\sin \pi x = 0`）。
+- 题目一般以题号开头（`**1 .**`、`**35.**`、`## 34.`），解答以 `解:` 或 `证` 开头。
+
+## 任务
+把输入 Markdown 按题切分，并为每题输出结构化字段。
+
+## 规则（必须严格遵守）
+1. **切分**：依据题号切分。一道题包含它的「题干 + 紧随其后的解答」，不要合并多题，也不要拆散一题。
+2. **公式**：沿用原文的 LaTeX；只做必要的微小修正（去多余空格、修正明显 OCR 错字、把 `f x( )` 改成 `f(x)`），**不要改写推导、不要增删步骤**。
+3. **题干**放入 `content`；`解:` / `证` 之后的解答放入 `analysis` 或 `solutions`。
+4. **答案/解析**：原文没有的填 `null`，**严禁编造**。
+5. **难度**：1–5 的整数（考研难度）。
+6. **知识点/题型**：只能从下方给出的候选列表中选择，不得自造；无法判断时留空数组。
+7. **输出**：只输出一个 JSON 对象，不要任何解释或 markdown 代码块标记。
+
+## 输出 JSON 结构
+{
+  "problems": [
+    {
+      "content": "题干（LaTeX）",
+      "answer": "答案（LaTeX）或 null",
+      "analysis": "解析（LaTeX）或 null",
+      "solutions": [
+        {"kind": "recommended", "title": null, "content": "解法过程（LaTeX）"}
+      ],
+      "difficulty": 3,
+      "knowledge_points": ["只能从候选知识点选"],
+      "question_types": ["只能从候选题型选"],
+      "source_page": null,
+      "confidence": 0.9,
+      "notes": ""
+    }
+  ]
+}"""
+
+
 def build_user_prompt(
     page_text: str,
     page_no: int,
@@ -65,4 +110,19 @@ def build_user_prompt(
 
 【第 {page_no} 页原文】
 {page_text}
+"""
+
+
+def build_clean_user_prompt(
+    chunk: str,
+    kp_names: list[str],
+    qt_names: list[str],
+) -> str:
+    kp = "、".join(kp_names) if kp_names else "（无候选）"
+    qt = "、".join(qt_names) if qt_names else "（无候选）"
+    return f"""【候选知识点】{kp}
+【候选题型】{qt}
+
+【待整理文本】
+{chunk}
 """

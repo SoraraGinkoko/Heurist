@@ -26,6 +26,7 @@ async def chat_json(messages: list[dict]) -> dict:
         "model": settings.llm_model,
         "messages": messages,
         "temperature": settings.llm_temperature,
+        "max_tokens": 8192,
         "response_format": {"type": "json_object"},
     }
 

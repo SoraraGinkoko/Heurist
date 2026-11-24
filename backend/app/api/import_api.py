@@ -13,7 +13,8 @@ from app.db import get_db
 from app.models import KnowledgePoint, QuestionType
 from app.schemas.import_ import ImportCommitRequest
 from app.schemas.problem import ProblemCreate, SolutionIn
-from app.services.import_pipeline import analyze_pdf, flatten
+from app.services.import_pipeline import analyze_markdown, analyze_pdf, flatten
+from app.services.mineru_extract import extract_markdown, mineru_available
 from app.services.problems import create_problem
 
 logger = logging.getLogger("import")
@@ -89,15 +90,30 @@ async def analyze(file: UploadFile = File(...), db: AsyncSession = Depends(get_d
     logger.info("upload %s: %d pages rendered", upload_id, doc.page_count)
 
     kp_names, qt_names = await _tag_names(db)
-    result = await analyze_pdf(str(pdf_path), kp_names, qt_names)
+    errors: list[dict] = []
 
-    problems = _dedupe(flatten(result))
-    errors = [{"page": r["page"], "error": r["error"]} for r in result["results"] if r.get("error")]
+    if mineru_available():
+        try:
+            md = extract_markdown(str(pdf_path))
+            problems = await analyze_markdown(md, kp_names, qt_names)
+            logger.info("upload %s: MinerU -> %d problems", upload_id, len(problems))
+        except Exception as e:  # noqa: BLE001
+            logger.exception("MinerU 解析失败，回退到文本提取")
+            errors.append({"page": 0, "error": f"MinerU 失败：{e}"})
+            result = await analyze_pdf(str(pdf_path), kp_names, qt_names)
+            problems = flatten(result)
+            errors += [{"page": r["page"], "error": r["error"]} for r in result["results"] if r.get("error")]
+    else:
+        result = await analyze_pdf(str(pdf_path), kp_names, qt_names)
+        problems = flatten(result)
+        errors += [{"page": r["page"], "error": r["error"]} for r in result["results"] if r.get("error")]
+
+    problems = _dedupe(problems)
 
     return {
         "upload_id": upload_id,
         "pdf_file": os.path.basename(file.filename),
-        "pages": result["pages"],
+        "pages": doc.page_count,
         "problems": problems,
         "errors": errors,
     }

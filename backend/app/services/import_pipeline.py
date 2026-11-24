@@ -5,6 +5,7 @@
 """
 import difflib
 import logging
+import re
 
 from app.services.llm import chat_json
 from app.services.pdf_extract import extract_pdf
@@ -117,3 +118,44 @@ async def analyze_pdf(path: str, kp_names: list[str], qt_names: list[str], pages
 
     results = merge_cross_page(results)
     return {"pages": len(pages), "results": results}
+
+
+# ============ OCR/版面工具（MinerU）输出的 Markdown 管线 ============
+
+_QUESTION_SPLIT_RE = re.compile(r"(?m)^(?=\*\*\s*\d|##\s*\d)")
+
+
+def split_markdown_questions(md: str) -> list[str]:
+    """按题号切分 MinerU Markdown，返回每题（题干+解答）的文本块。"""
+    parts = [p.strip() for p in _QUESTION_SPLIT_RE.split(md) if p.strip()]
+    return [p for p in parts if re.match(r"^(?:\*\*|##)\s*\d", p)]
+
+
+async def analyze_markdown(
+    md: str,
+    kp_names: list[str],
+    qt_names: list[str],
+    batch_size: int = 5,
+) -> list[dict]:
+    """把 MinerU 的干净 Markdown 切成题目块，分批交给模型做结构化 + 打标签。"""
+    from app.services.llm import chat_json
+    from app.services.prompt import SYSTEM_PROMPT_CLEAN, build_clean_user_prompt
+
+    questions = split_markdown_questions(md)
+    logger.info("markdown 切分出 %d 道题", len(questions))
+    problems: list[dict] = []
+    for i in range(0, len(questions), batch_size):
+        batch = questions[i : i + batch_size]
+        chunk = "\n\n".join(batch)
+        messages = [
+            {"role": "system", "content": SYSTEM_PROMPT_CLEAN},
+            {"role": "user", "content": build_clean_user_prompt(chunk, kp_names, qt_names)},
+        ]
+        try:
+            data = await chat_json(messages)
+            got = data.get("problems", []) if isinstance(data, dict) else []
+            problems.extend(got)
+            logger.info("batch %d-%d -> %d problems", i, i + len(batch), len(got))
+        except Exception:  # noqa: BLE001
+            logger.exception("batch %d 解析失败", i)
+    return problems

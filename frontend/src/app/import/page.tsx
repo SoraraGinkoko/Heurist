@@ -197,12 +197,16 @@ export default function ImportPage() {
               {problems.map((p, i) => (
                 <div key={i} className="rounded-lg border border-gray-200 bg-white p-3">
                   <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-gray-500">
-                    <button
-                      className="rounded bg-blue-50 px-2 py-0.5 text-blue-700 hover:bg-blue-100"
-                      onClick={() => setActivePage(p.source_page ?? 1)}
-                    >
-                      第 {p.source_page} 页
-                    </button>
+                    {p.source_page ? (
+                      <button
+                        className="rounded bg-blue-50 px-2 py-0.5 text-blue-700 hover:bg-blue-100"
+                        onClick={() => setActivePage(p.source_page ?? 1)}
+                      >
+                        第 {p.source_page} 页
+                      </button>
+                    ) : (
+                      <span className="rounded bg-gray-100 px-2 py-0.5 text-gray-500">未标注页码</span>
+                    )}
                     <span>难度 {p.difficulty}</span>
                     {p.confidence != null && <span>置信度 {Math.round(p.confidence * 100)}%</span>}
                     {p.knowledge_points.length > 0 && <span>· {p.knowledge_points.join("、")}</span>}
