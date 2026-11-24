@@ -11,6 +11,7 @@ from sqlalchemy import select  # noqa: E402
 from app.db import SessionLocal  # noqa: E402
 from app.models import Problem  # noqa: E402
 from app.services.llm import chat_json  # noqa: E402
+from app.services.solve import normalize_exponent_scope  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 IDS = list(range(104, 134))
@@ -48,10 +49,11 @@ async def main() -> None:
 
         for i, p in enumerate(problems, 1):
             try:
+                content = normalize_exponent_scope(p.content) or p.content
                 data = await chat_json(
                     [
                         {"role": "system", "content": DIRECT_SOLVE_PROMPT},
-                        {"role": "user", "content": p.content},
+                        {"role": "user", "content": content},
                     ],
                     purpose="test",
                 )
