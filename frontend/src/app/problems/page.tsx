@@ -90,10 +90,21 @@ export default function ProblemsPage() {
       return next;
     });
 
-  const toggleAll = () =>
-    setSelected((prev) =>
-      prev.size === items.length ? new Set() : new Set(items.map((p) => p.id)),
-    );
+  const pageAllSelected = items.length > 0 && items.every((p) => selected.has(p.id));
+
+  const toggleAll = () => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (items.length > 0 && items.every((p) => next.has(p.id))) {
+        // 取消当前页（保留其他页已选）
+        items.forEach((p) => next.delete(p.id));
+      } else {
+        // 并入当前页（保留其他页已选）
+        items.forEach((p) => next.add(p.id));
+      }
+      return next;
+    });
+  };
 
   const analyzeSelected = async () => {
     const ids = Array.from(selected);
@@ -161,6 +172,14 @@ export default function ProblemsPage() {
           {analyzingBatch ? "分析中…" : `批量提取策略（${selected.size}）`}
         </button>
         <Link href="/strategies" className="text-sm text-blue-600 underline">策略库 →</Link>
+        {selected.size > 0 && (
+          <button
+            className="rounded border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-50"
+            onClick={() => setSelected(new Set())}
+          >
+            清空选择（{selected.size}）
+          </button>
+        )}
         {analyzingBatch && (
           <span className="text-sm text-gray-500">{batchStage} {batchProgress}%</span>
         )}
@@ -223,7 +242,7 @@ export default function ProblemsPage() {
               <th className="px-2 py-2">
                 <input
                   type="checkbox"
-                  checked={items.length > 0 && selected.size === items.length}
+                  checked={pageAllSelected}
                   onChange={toggleAll}
                 />
               </th>
