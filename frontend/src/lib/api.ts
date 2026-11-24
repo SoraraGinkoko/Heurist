@@ -192,7 +192,15 @@ export const api = {
   documents: {
     list: () =>
       request<
-        { id: number; title: string; doc_type: string | null; source_name: string | null; created_at: string }[]
+        {
+          id: number;
+          title: string;
+          doc_type: string | null;
+          source_name: string | null;
+          page_count: number | null;
+          page_base: string | null;
+          created_at: string;
+        }[]
       >("/documents"),
     create: (data: Record<string, unknown>) =>
       request<{ id: number; chunks: number }>("/documents", {

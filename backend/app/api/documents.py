@@ -41,12 +41,20 @@ async def create_document(data: DocumentIn, db: AsyncSession = Depends(get_db)):
 @router.get("")
 async def list_documents(db: AsyncSession = Depends(get_db)):
     docs = list((await db.scalars(select(Document).order_by(Document.id.desc()))).all())
+
+    def page_base(d: Document) -> str | None:
+        if not d.file_path:
+            return None
+        return f"/static/documents/{Path(d.file_path).name}"
+
     return [
         {
             "id": d.id,
             "title": d.title,
             "doc_type": d.doc_type,
             "source_name": d.source_name,
+            "page_count": d.page_count,
+            "page_base": page_base(d),
             "created_at": d.created_at,
         }
         for d in docs
@@ -230,6 +238,17 @@ async def import_pdf(
     return {"id": doc.id, "title": doc.title, "chunks": n}
 
 
+def _render_pages(pdf_path: Path, out_dir: Path) -> int:
+    """把 PDF 每页渲染成 PNG，返回页数。"""
+    import pymupdf
+
+    doc = pymupdf.open(str(pdf_path))
+    for i in range(doc.page_count):
+        pix = doc[i].get_pixmap(dpi=150)
+        pix.save(str(out_dir / f"p{i + 1:03d}.png"))
+    return doc.page_count
+
+
 async def _run_pdf_import(
     task_id: str, tmp_path: Path, filename: str, doc_type: str
 ) -> None:
@@ -248,11 +267,28 @@ async def _run_pdf_import(
             pages = await asyncio.to_thread(extract_pdf, str(tmp_path))
             md = "\n\n".join(str(p.get("markdown", "")) for p in pages)
 
+        # 保留原 PDF 并渲染每页，供资料页对照
+        doc_dir = Path("data") / "documents" / uuid.uuid4().hex
+        doc_dir.mkdir(parents=True, exist_ok=True)
+        pdf_path = doc_dir / "original.pdf"
+        page_count: int | None = None
+        try:
+            tmp_path.replace(pdf_path)
+            page_count = await asyncio.to_thread(_render_pages, pdf_path, doc_dir)
+        except Exception:  # noqa: BLE001
+            logger.exception("渲染原页失败")
+
         task["progress"] = 75
         task["stage"] = "分块入库中…"
         async with SessionLocal() as db:
             doc, n = await import_markdown(
-                db, title=filename, markdown=md, doc_type=doc_type, source_name=filename
+                db,
+                title=filename,
+                markdown=md,
+                doc_type=doc_type,
+                source_name=filename,
+                file_path=str(doc_dir),
+                page_count=page_count,
             )
         task["document_id"] = doc.id
         task["chunks"] = n

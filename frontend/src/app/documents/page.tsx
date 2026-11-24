@@ -11,6 +11,8 @@ interface Doc {
   title: string;
   doc_type: string | null;
   source_name: string | null;
+  page_count: number | null;
+  page_base: string | null;
   created_at: string;
 }
 interface Chunk {
@@ -49,12 +51,23 @@ export default function DocumentsPage() {
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [docType, setDocType] = useState("lecture");
+  const [pageBase, setPageBase] = useState<string | null>(null);
+  const [pageCount, setPageCount] = useState(0);
+  const [page, setPage] = useState(1);
 
   const loadDocs = useCallback(() => {
     api.documents.list().then(setDocs).catch((e) => setError(e.message));
   }, []);
 
   useEffect(() => loadDocs(), [loadDocs]);
+
+  useEffect(() => {
+    const d = docs.find((x) => x.id === docId);
+    if (d) {
+      setPageBase(d.page_base ?? null);
+      setPageCount(d.page_count ?? 0);
+    }
+  }, [docs, docId]);
 
   const removeDoc = async (id: number) => {
     if (!confirm(`删除资料 #${id}？它的所有块会一起删除（已入库的题目、策略、知识点不受影响）。`)) return;
@@ -328,6 +341,36 @@ export default function DocumentsPage() {
           ))}
           {docs.length === 0 && <p className="text-sm text-gray-400">暂无文档</p>}
         </div>
+
+        {pageBase && pageCount > 0 && (
+          <div className="sticky top-4 w-1/3 shrink-0">
+            <div className="mb-2 flex items-center gap-2 text-sm">
+              <button
+                className="rounded border px-2 py-0.5 disabled:opacity-40"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+              >
+                上一页
+              </button>
+              <span>
+                第 {page} / {pageCount} 页
+              </span>
+              <button
+                className="rounded border px-2 py-0.5 disabled:opacity-40"
+                disabled={page >= pageCount}
+                onClick={() => setPage((p) => Math.min(pageCount, p + 1))}
+              >
+                下一页
+              </button>
+            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={`${pageBase}/p${String(page).padStart(3, "0")}.png`}
+              alt={`第 ${page} 页`}
+              className="max-h-[75vh] w-full rounded border border-gray-200 bg-white object-contain"
+            />
+          </div>
+        )}
 
         <div className="min-w-0 flex-1 space-y-2">
           {chunks.map((c) => (

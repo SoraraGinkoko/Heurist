@@ -17,6 +17,8 @@ class Document(Base):
     doc_type: Mapped[str | None] = mapped_column(String(30), nullable=True)
     file_path: Mapped[str | None] = mapped_column(String(255), nullable=True)
     source_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    # 渲染出的原页 PNG 数量（用于资料页对照）
+    page_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     chunks: Mapped[list["DocumentChunk"]] = relationship(

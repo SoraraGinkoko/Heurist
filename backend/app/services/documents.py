@@ -17,9 +17,14 @@ async def import_markdown(
     doc_type: str | None = None,
     source_name: str | None = None,
     file_path: str | None = None,
+    page_count: int | None = None,
 ) -> tuple[Document, int]:
     doc = Document(
-        title=title, doc_type=doc_type, source_name=source_name, file_path=file_path
+        title=title,
+        doc_type=doc_type,
+        source_name=source_name,
+        file_path=file_path,
+        page_count=page_count,
     )
     db.add(doc)
     await db.flush()
