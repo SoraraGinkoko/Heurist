@@ -13,7 +13,7 @@ export function FloatingTasks() {
   const avg = Math.round(tasks.reduce((s, t) => s + t.progress, 0) / tasks.length);
 
   return (
-    <div className="fixed bottom-5 right-5 z-50 w-80">
+    <div className="fixed bottom-4 left-4 z-50 w-56">
       <div className="overflow-hidden rounded-xl border border-gray-200 bg-white/95 shadow-2xl backdrop-blur">
         <button
           className="flex w-full items-center gap-2 px-4 py-3 text-left transition hover:bg-gray-50"
