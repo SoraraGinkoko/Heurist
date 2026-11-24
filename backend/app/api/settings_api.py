@@ -135,3 +135,28 @@ async def clear_usage(db: AsyncSession = Depends(get_db)):
     await db.execute(delete(LlmUsage))
     await db.commit()
     return {"ok": True}
+
+
+class AppSettingsIn(BaseModel):
+    ai_review_auto: bool | None = None
+    ai_review_threshold: float | None = None
+
+
+@router.get("/app")
+async def get_app_settings(db: AsyncSession = Depends(get_db)):
+    s = await get_all(db)
+    return {
+        "ai_review_auto": s.get("ai_review_auto", "1") == "1",
+        "ai_review_threshold": float(s.get("ai_review_threshold") or 0.7),
+    }
+
+
+@router.put("/app")
+async def update_app_settings(data: AppSettingsIn, db: AsyncSession = Depends(get_db)):
+    values: dict[str, str] = {}
+    if data.ai_review_auto is not None:
+        values["ai_review_auto"] = "1" if data.ai_review_auto else "0"
+    if data.ai_review_threshold is not None:
+        values["ai_review_threshold"] = str(data.ai_review_threshold)
+    await set_values(db, values)
+    return await get_app_settings(db)

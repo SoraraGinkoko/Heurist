@@ -112,6 +112,22 @@ export const api = {
         result: { created: number; merged: number; errors: { problem_id: number; error: string }[] } | null;
         error: string | null;
       }>(`/techniques/extract-batch/progress/${taskId}`),
+    aiReview: (id: number) =>
+      request<Technique>(`/techniques/${id}/ai-review`, { method: "POST" }),
+    aiReviewBatch: (ids?: number[]) =>
+      request<{ task_id: string }>("/techniques/ai-review", {
+        method: "POST",
+        body: JSON.stringify({ ids: ids ?? null }),
+      }),
+    aiReviewProgress: (taskId: string) =>
+      request<{
+        status: string;
+        progress: number;
+        stage: string;
+        total: number;
+        result: { approved: number; rejected: number; pending: number; total: number } | null;
+        error: string | null;
+      }>(`/techniques/ai-review/progress/${taskId}`),
     extractFromProblem: (problemId: number) =>
       request<{
         created: { id: number; name: string; category: string }[];
@@ -127,5 +143,12 @@ export const api = {
       request<{ ok: boolean; message: string }>("/settings/llm/test", { method: "POST" }),
     usage: () => request<UsageStats>("/settings/usage"),
     clearUsage: () => request<{ ok: boolean }>("/settings/usage", { method: "DELETE" }),
+    getApp: () =>
+      request<{ ai_review_auto: boolean; ai_review_threshold: number }>("/settings/app"),
+    updateApp: (data: Record<string, unknown>) =>
+      request<{ ai_review_auto: boolean; ai_review_threshold: number }>("/settings/app", {
+        method: "PUT",
+        body: JSON.stringify(data),
+      }),
   },
 };

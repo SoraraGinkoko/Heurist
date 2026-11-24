@@ -8,7 +8,9 @@ from app.services.llm import chat_json
 from app.services.prompt import (
     STRATEGY_EXTRACT_PROMPT,
     STRATEGY_RESYNTHESIZE_PROMPT,
+    STRATEGY_REVIEW_PROMPT,
     build_resynthesize_user_prompt,
+    build_review_user_prompt,
     build_strategy_user_prompt,
 )
 
@@ -47,7 +49,7 @@ async def extract_from_problem(
 
 
 async def extract_and_apply(
-    db: AsyncSession, problem: Problem, existing: list[Technique]
+    db: AsyncSession, problem: Problem, existing: list[Technique], auto_review: bool = False
 ) -> dict:
     """对一道题提取策略并应用：同一方法只追加案例，否则新建候选。
 
@@ -93,6 +95,9 @@ async def extract_and_apply(
         created.append(technique)
         existing.append(technique)
         by_name[name] = technique
+        if auto_review:
+            review = await review_strategy(technique, [problem])
+            apply_review_verdict(technique, review)
 
     return {"created": created, "merged": merged, "skipped": skipped}
 
@@ -126,5 +131,37 @@ async def resynthesize(
             "content": build_resynthesize_user_prompt(_strategy_lines(strategy), cases, total),
         },
     ]
-    data = await chat_json(messages)
+    data = await chat_json(messages, purpose="resynthesize")
     return data if isinstance(data, dict) else {}
+
+
+async def review_strategy(strategy: Technique, problems: list[Problem]) -> dict:
+    """AI 审核：判断策略是否值得入库，返回 verdict/confidence/reason。"""
+    cases_parts: list[str] = []
+    for i, p in enumerate(problems, 1):
+        analysis = _analysis_text(p)
+        cases_parts.append(f"### 案例{i}（题目#{p.id}）\n【题目】{p.content}\n【解析】{analysis}")
+    cases = "\n\n".join(cases_parts)
+
+    messages = [
+        {"role": "system", "content": STRATEGY_REVIEW_PROMPT},
+        {"role": "user", "content": build_review_user_prompt(_strategy_lines(strategy), cases)},
+    ]
+    data = await chat_json(messages, purpose="review")
+    return data if isinstance(data, dict) else {}
+
+
+def apply_review_verdict(strategy: Technique, result: dict, threshold: float = 0.7) -> str:
+    """按 AI 结论更新审核状态：高置信 approve/reject 直接落定，否则留人工。"""
+    verdict = result.get("verdict")
+    try:
+        confidence = float(result.get("confidence") or 0)
+    except (TypeError, ValueError):
+        confidence = 0.0
+    if verdict == "approve" and confidence >= threshold:
+        strategy.review_status = "approved"
+    elif verdict == "reject" and confidence >= threshold:
+        strategy.review_status = "rejected"
+    else:
+        strategy.review_status = "pending_review"
+    return strategy.review_status

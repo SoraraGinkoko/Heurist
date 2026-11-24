@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import type { Technique } from "@/lib/types";
+import { useTasks } from "@/components/TaskProvider";
 
 const STATUS_LABELS: Record<string, string> = {
   pending_review: "待审核",
@@ -15,9 +16,14 @@ const STATUS_LABELS: Record<string, string> = {
 const STATUS_FLOW = ["pending_review", "pending_verification", "verified", "approved", "rejected"];
 
 export default function StrategiesPage() {
+  const { track } = useTasks();
   const [items, setItems] = useState<Technique[]>([]);
   const [filter, setFilter] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [reviewingBatch, setReviewingBatch] = useState(false);
+  const [reviewProgress, setReviewProgress] = useState(0);
+  const [reviewStage, setReviewStage] = useState("");
+  const [reviewMsg, setReviewMsg] = useState<string | null>(null);
 
   const load = useCallback(() => {
     api.techniques
@@ -46,6 +52,45 @@ export default function StrategiesPage() {
     }
   };
 
+  const aiReviewOne = async (id: number) => {
+    try {
+      await api.techniques.aiReview(id);
+      load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const aiReviewAll = async () => {
+    setReviewingBatch(true);
+    setReviewMsg(null);
+    setReviewProgress(0);
+    setReviewStage("准备中…");
+    try {
+      const start = await api.techniques.aiReviewBatch();
+      track("review", start.task_id, "AI 审核");
+      for (;;) {
+        await new Promise((r) => setTimeout(r, 2000));
+        const data = await api.techniques.aiReviewProgress(start.task_id);
+        setReviewProgress(data.progress ?? 0);
+        setReviewStage(data.stage ?? "");
+        if (data.status === "done") {
+          const r = data.result;
+          setReviewMsg(
+            `完成：批准 ${r?.approved ?? 0}，拒绝 ${r?.rejected ?? 0}，留人工 ${r?.pending ?? 0}`,
+          );
+          load();
+          return;
+        }
+        if (data.status === "error") throw new Error(data.error ?? "审核失败");
+      }
+    } catch (e) {
+      setReviewMsg(e instanceof Error ? e.message : String(e));
+    } finally {
+      setReviewingBatch(false);
+    }
+  };
+
   const remove = async (id: number) => {
     if (!confirm("删除该策略？")) return;
     try {
@@ -61,7 +106,7 @@ export default function StrategiesPage() {
       <h1 className="text-2xl font-bold">策略库</h1>
       <p className="mt-1 text-sm text-gray-500">从题目解析中提炼的解题策略，审核后入库。</p>
 
-      <div className="mt-4 flex items-center gap-2">
+      <div className="mt-4 flex flex-wrap items-center gap-2">
         <select
           className="rounded-md border border-gray-300 px-2 py-1.5 text-sm"
           value={filter}
@@ -72,7 +117,18 @@ export default function StrategiesPage() {
             <option key={s} value={s}>{STATUS_LABELS[s]}</option>
           ))}
         </select>
+        <button
+          className="rounded-md bg-indigo-600 px-3 py-1.5 text-sm text-white hover:bg-indigo-700 disabled:opacity-50"
+          disabled={reviewingBatch}
+          onClick={aiReviewAll}
+        >
+          {reviewingBatch ? "AI 审核中…" : "AI 审核待审核"}
+        </button>
         <span className="text-sm text-gray-500">共 {items.length} 条</span>
+        {reviewingBatch && (
+          <span className="text-sm text-gray-500">{reviewStage} {reviewProgress}%</span>
+        )}
+        {reviewMsg && <span className="text-sm text-blue-700">{reviewMsg}</span>}
       </div>
 
       {error && <p className="mt-3 rounded bg-red-50 p-2 text-sm text-red-600">{error}</p>}
@@ -101,6 +157,12 @@ export default function StrategiesPage() {
                 </>
               )}
               <div className="ml-auto flex gap-1">
+                <button
+                  className="rounded bg-indigo-50 px-2 py-1 text-xs text-indigo-700 hover:bg-indigo-100"
+                  onClick={() => aiReviewOne(t.id)}
+                >
+                  AI 审核
+                </button>
                 {t.problem_ids && t.problem_ids.length > 0 && (
                   <button className="rounded bg-purple-50 px-2 py-1 text-xs text-purple-700 hover:bg-purple-100" onClick={() => resynthesize(t.id)}>
                     重新归纳

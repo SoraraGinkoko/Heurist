@@ -9,6 +9,9 @@ const inputCls = "mt-0.5 w-full rounded border border-gray-300 px-2 py-1.5 text-
 export default function SettingsPage() {
   const [settings, setSettings] = useState<LlmSettings | null>(null);
   const [usage, setUsage] = useState<UsageStats | null>(null);
+  const [app, setApp] = useState<{ ai_review_auto: boolean; ai_review_threshold: number } | null>(
+    null,
+  );
   const [apiKey, setApiKey] = useState("");
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -18,6 +21,7 @@ export default function SettingsPage() {
   const load = useCallback(() => {
     api.settings.getLlm().then(setSettings).catch((e) => setError(e.message));
     api.settings.usage().then(setUsage).catch(() => {});
+    api.settings.getApp().then(setApp).catch(() => {});
   }, []);
 
   useEffect(() => load(), [load]);
@@ -65,6 +69,15 @@ export default function SettingsPage() {
     if (!confirm("清空所有用量记录？")) return;
     await api.settings.clearUsage();
     load();
+  };
+
+  const updateApp = async (patch: Record<string, unknown>) => {
+    try {
+      const r = await api.settings.updateApp(patch);
+      setApp(r);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
   };
 
   if (!settings) return <p className="text-sm text-gray-400">加载中…</p>;
@@ -162,6 +175,29 @@ export default function SettingsPage() {
             {testing ? "测试中…" : "测试连接"}
           </button>
         </div>
+      </section>
+
+      {/* AI 自动审核 */}
+      <section className="mt-4 rounded-lg border border-gray-200 bg-white p-5">
+        <h2 className="font-semibold">AI 自动审核</h2>
+        <label className="mt-3 flex cursor-pointer items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="mt-0.5"
+            checked={!!app?.ai_review_auto}
+            onChange={(e) => updateApp({ ai_review_auto: e.target.checked })}
+          />
+          <span>
+            提取策略后自动让 AI 审核
+            <span className="mt-0.5 block text-xs text-gray-400">
+              高置信度（≥{app?.ai_review_threshold ?? 0.7}）直接批准/拒绝；证据不足或边界模糊的仍留给人工。
+              关闭后所有策略都进「待审核」。
+            </span>
+          </span>
+        </label>
+        <p className="mt-2 text-xs text-gray-400">
+          无论开关如何，策略库页始终可以手动「AI 审核待审核」或逐条 → 通过/拒绝/删除。
+        </p>
       </section>
 
       {/* 用量 */}

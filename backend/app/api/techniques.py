@@ -13,7 +13,13 @@ from app.models import KnowledgePoint, Problem, QuestionType, Technique
 from app.models.technique import REVIEW_STATUSES
 from app.schemas.technique import TechniqueCreate, TechniqueOut, TechniqueUpdate
 from app.services import problems as problem_service
-from app.services.strategy_extract import extract_and_apply, resynthesize
+from app.services.app_settings import get_all as get_app_settings
+from app.services.strategy_extract import (
+    apply_review_verdict,
+    extract_and_apply,
+    resynthesize,
+    review_strategy,
+)
 
 logger = logging.getLogger("techniques")
 
@@ -72,6 +78,23 @@ async def _load_existing(db: AsyncSession) -> list[Technique]:
             )
         ).all()
     )
+
+
+async def _load_problems(db: AsyncSession, ids: list[int]) -> list[Problem]:
+    if not ids:
+        return []
+    return list(
+        (
+            await db.scalars(
+                select(Problem).where(Problem.id.in_(ids)).options(selectinload(Problem.solutions))
+            )
+        ).all()
+    )
+
+
+async def _auto_review_on(db: AsyncSession) -> bool:
+    s = await get_app_settings(db)
+    return s.get("ai_review_auto", "1") == "1"
 
 
 @router.get("", response_model=list[TechniqueOut])
@@ -142,7 +165,7 @@ async def extract_from_problem_endpoint(problem_id: int, db: AsyncSession = Depe
         raise HTTPException(status_code=404, detail="题目不存在")
 
     existing = await _load_existing(db)
-    result = await extract_and_apply(db, problem, existing)
+    result = await extract_and_apply(db, problem, existing, auto_review=await _auto_review_on(db))
     await db.commit()
     return {
         "created": [
@@ -166,6 +189,7 @@ async def _run_batch(task_id: str, problem_ids: list[int]) -> None:
     try:
         async with SessionLocal() as db:
             existing = await _load_existing(db)
+            auto_review = (await get_app_settings(db)).get("ai_review_auto", "1") == "1"
             for i, pid in enumerate(problem_ids, 1):
                 task["stage"] = f"分析 {i}/{total}（题目 #{pid}）"
                 task["progress"] = int(100 * (i - 1) / total)
@@ -174,7 +198,7 @@ async def _run_batch(task_id: str, problem_ids: list[int]) -> None:
                     if problem is None:
                         errors.append({"problem_id": pid, "error": "题目不存在"})
                         continue
-                    r = await extract_and_apply(db, problem, existing)
+                    r = await extract_and_apply(db, problem, existing, auto_review=auto_review)
                     await db.commit()
                     created += len(r["created"])
                     merged += len(r["merged"])
@@ -227,15 +251,7 @@ async def resynthesize_endpoint(technique_id: int, db: AsyncSession = Depends(ge
     if not technique.problems:
         raise HTTPException(status_code=400, detail="该策略还没有支持案例，无法归纳")
 
-    problems = list(
-        (
-            await db.scalars(
-                select(Problem)
-                .where(Problem.id.in_([p.id for p in technique.problems]))
-                .options(selectinload(Problem.solutions))
-            )
-        ).all()
-    )
+    problems = await _load_problems(db, [p.id for p in technique.problems])
     result = await resynthesize(technique, problems, len(technique.problems))
     if not result.get("is_same", True):
         raise HTTPException(
@@ -258,3 +274,99 @@ async def resynthesize_endpoint(technique_id: int, db: AsyncSession = Depends(ge
         technique.review_status = "pending_review"
     await db.commit()
     return _to_out(await _get(db, technique_id))
+
+
+@router.post("/{technique_id}/ai-review", response_model=TechniqueOut)
+async def ai_review_one(technique_id: int, db: AsyncSession = Depends(get_db)):
+    """让 AI 审核单条策略：高置信度直接批准/拒绝，否则留人工。"""
+    technique = await _get(db, technique_id)
+    if technique is None:
+        raise HTTPException(status_code=404, detail="策略不存在")
+    problems = await _load_problems(db, [p.id for p in technique.problems])
+    if not problems:
+        raise HTTPException(status_code=400, detail="该策略没有支持案例，无法审核")
+    result = await review_strategy(technique, problems)
+    apply_review_verdict(technique, result)
+    await db.commit()
+    return _to_out(await _get(db, technique_id))
+
+
+class AiReviewRequest(BaseModel):
+    ids: list[int] | None = None
+
+
+_REVIEW_TASKS: dict[str, dict] = {}
+
+
+async def _run_ai_review(task_id: str, ids: list[int] | None) -> None:
+    task = _REVIEW_TASKS[task_id]
+    approved = rejected = pending = 0
+    total = 0
+    try:
+        async with SessionLocal() as db:
+            stmt = select(Technique).options(selectinload(Technique.problems))
+            if ids:
+                stmt = stmt.where(Technique.id.in_(ids))
+            else:
+                stmt = stmt.where(Technique.review_status == "pending_review")
+            techniques = list((await db.scalars(stmt.order_by(Technique.id))).all())
+            total = len(techniques)
+            task["total"] = total
+            for i, t in enumerate(techniques, 1):
+                task["stage"] = f"审核 {i}/{total}（{t.name}）"
+                task["progress"] = int(100 * (i - 1) / max(1, total))
+                try:
+                    problems = await _load_problems(db, [p.id for p in t.problems])
+                    if not problems:
+                        pending += 1
+                        continue
+                    result = await review_strategy(t, problems)
+                    status = apply_review_verdict(t, result)
+                    if status == "approved":
+                        approved += 1
+                    elif status == "rejected":
+                        rejected += 1
+                    else:
+                        pending += 1
+                    await db.commit()
+                except Exception:  # noqa: BLE001
+                    await db.rollback()
+                    pending += 1
+                    logger.exception("AI 审核失败 technique=%s", t.id)
+        task["status"] = "done"
+        task["progress"] = 100
+        task["stage"] = "完成"
+        task["result"] = {
+            "approved": approved,
+            "rejected": rejected,
+            "pending": pending,
+            "total": total,
+        }
+    except Exception as e:  # noqa: BLE001
+        logger.exception("AI 审核任务失败")
+        task["status"] = "error"
+        task["error"] = str(e)
+
+
+@router.post("/ai-review")
+async def ai_review_batch(req: AiReviewRequest):
+    """批量 AI 审核（默认审核全部待审核，后台任务 + 轮询）。"""
+    task_id = uuid.uuid4().hex
+    _REVIEW_TASKS[task_id] = {
+        "status": "running",
+        "progress": 0,
+        "stage": "准备中…",
+        "total": 0,
+        "result": None,
+        "error": None,
+    }
+    asyncio.create_task(_run_ai_review(task_id, req.ids))
+    return {"task_id": task_id}
+
+
+@router.get("/ai-review/progress/{task_id}")
+async def ai_review_progress(task_id: str):
+    task = _REVIEW_TASKS.get(task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="任务不存在")
+    return task

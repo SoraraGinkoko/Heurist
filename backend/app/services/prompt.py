@@ -205,6 +205,35 @@ def build_resynthesize_user_prompt(strategy_lines: str, cases: str, total_count:
 """
 
 
+STRATEGY_REVIEW_PROMPT = r"""你是一名考研数学教研审核员。下面给出「一条待审核的解题策略」和「它的支持案例（题目+解析）」。
+
+## 审核任务
+判断这条策略是否值得进入策略库：
+- approve：是真正的可复用方法（通用方法或特定技巧），描述与案例一致，无明显数学错误；
+- reject：不是可复用策略（仅是本题特殊构造），或描述与案例不符，或有明显数学错误；
+- needs_human：证据不足或边界模糊，需要人工判断。
+
+## 审核要点
+1. 它是「这道题的特殊解法」还是「某类题的通用方法」？
+2. 识别特征 / 适用条件 / 步骤是否与案例一致？有没有编造？
+3. 有没有数学错误或过度推广？
+4. 适用条件是否完整？
+
+只输出 JSON。
+
+## 输出
+{"verdict": "approve | reject | needs_human", "confidence": 0.0, "reason": "一句话结论", "suggested_pitfalls": "可补充的易错点，没有则空串"}"""
+
+
+def build_review_user_prompt(strategy_lines: str, cases: str) -> str:
+    return f"""【待审核策略】
+{strategy_lines}
+
+【支持案例】
+{cases}
+"""
+
+
 def build_strategy_user_prompt(
     content: str, analysis: str, existing_names: list[str] | None = None
 ) -> str:

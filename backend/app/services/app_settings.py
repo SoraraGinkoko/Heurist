@@ -12,6 +12,8 @@ DEFAULTS: dict[str, str] = {
     "llm_temperature": str(settings.llm_temperature),
     "price_input_per_1m": "2.0",
     "price_output_per_1m": "8.0",
+    "ai_review_auto": "1",
+    "ai_review_threshold": "0.7",
 }
 
 
