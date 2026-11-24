@@ -56,6 +56,22 @@ export default function DocumentsPage() {
 
   useEffect(() => loadDocs(), [loadDocs]);
 
+  const removeDoc = async (id: number) => {
+    if (!confirm(`删除资料 #${id}？它的所有块会一起删除（已入库的题目、策略、知识点不受影响）。`)) return;
+    try {
+      await api.documents.remove(id);
+      if (docId === id) {
+        setDocId(null);
+        setChunks([]);
+        setProblems([]);
+        setMsg(null);
+      }
+      loadDocs();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
   const loadChunks = useCallback((id: number, title?: string) => {
     setDocId(id);
     if (title) setDocTitle(title);
@@ -240,15 +256,23 @@ export default function DocumentsPage() {
         <div className="w-56 shrink-0 space-y-1">
           <div className="text-xs font-medium text-gray-400">文档</div>
           {docs.map((d) => (
-            <button
-              key={d.id}
-              className={`block w-full truncate rounded px-2 py-1 text-left text-sm ${
-                docId === d.id ? "bg-blue-50 text-blue-700" : "text-gray-600 hover:bg-gray-100"
-              }`}
-              onClick={() => loadChunks(d.id, d.title)}
-            >
-              #{d.id} {d.title}
-            </button>
+            <div key={d.id} className="flex items-center gap-1">
+              <button
+                className={`min-w-0 flex-1 truncate rounded px-2 py-1 text-left text-sm ${
+                  docId === d.id ? "bg-blue-50 text-blue-700" : "text-gray-600 hover:bg-gray-100"
+                }`}
+                onClick={() => loadChunks(d.id, d.title)}
+              >
+                #{d.id} {d.title}
+              </button>
+              <button
+                className="shrink-0 rounded px-1 text-xs text-red-400 hover:bg-red-50 hover:text-red-600"
+                title="删除资料"
+                onClick={() => removeDoc(d.id)}
+              >
+                ✕
+              </button>
+            </div>
           ))}
           {docs.length === 0 && <p className="text-sm text-gray-400">暂无文档</p>}
         </div>

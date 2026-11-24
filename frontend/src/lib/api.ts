@@ -220,6 +220,7 @@ export const api = {
         problems: ImpProblem[] | null;
         error: string | null;
       }>(`/documents/extract-problems/progress/${taskId}`),
+    remove: (id: number) => request<void>(`/documents/${id}`, { method: "DELETE" }),
     importPdf: async (file: File, docType: string) => {
       const fd = new FormData();
       fd.append("file", file);
