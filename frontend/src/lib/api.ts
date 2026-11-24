@@ -88,6 +88,17 @@ export const api = {
         method: "POST",
         body: JSON.stringify({ problem_ids: problemIds }),
       }),
+    classifyChapters: () =>
+      request<{ task_id: string }>("/problems/classify-chapters-async", { method: "POST" }),
+    classifyProgress: (taskId: string) =>
+      request<{
+        status: string;
+        progress: number;
+        stage: string;
+        total: number;
+        result: { updated: number; total: number } | null;
+        error: string | null;
+      }>(`/problems/classify-chapters/progress/${taskId}`),
   },
   taxonomy: {
     subjects: () => request<Subject[]>("/taxonomy/subjects"),

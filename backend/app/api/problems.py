@@ -1,10 +1,13 @@
+import asyncio
+import uuid
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db import get_db
-from app.models import Problem
+from app.db import SessionLocal, get_db
+from app.models import Chapter, Problem
 from app.schemas.problem import ProblemCreate, ProblemListOut, ProblemOut, ProblemUpdate
 from app.services import problems as problem_service
 from app.services.dedup import find_duplicate_groups, group_similarity
@@ -118,3 +121,73 @@ async def delete_problem(problem_id: int, db: AsyncSession = Depends(get_db)):
     if problem is None:
         raise HTTPException(status_code=404, detail="题目不存在")
     await problem_service.delete_problem(db, problem)
+
+
+_CLASSIFY_TASKS: dict[str, dict] = {}
+
+
+async def _run_classify(task_id: str) -> None:
+    task = _CLASSIFY_TASKS[task_id]
+    try:
+        from app.services.classify import classify_batch
+
+        async with SessionLocal() as db:
+            chapters = list(
+                (await db.scalars(select(Chapter).order_by(Chapter.sort_order))).all()
+            )
+            problems = list(
+                (await db.scalars(select(Problem).where(Problem.chapter_id.is_(None)))).all()
+            )
+            total = len(problems)
+            task["total"] = total
+            by_name = {c.name: c for c in chapters}
+            updated = 0
+
+            for i in range(0, total, 10):
+                batch = problems[i : i + 10]
+                task["stage"] = f"分类 {min(i + 10, total)}/{total}"
+                task["progress"] = int(100 * i / max(1, total))
+                items = await classify_batch(batch, [c.name for c in chapters])
+                for it in items:
+                    chap_name = (it.get("chapter") or "").strip()
+                    c = by_name.get(chap_name)
+                    if c is None:
+                        continue
+                    p = next((x for x in batch if x.id == it.get("id")), None)
+                    if p is None:
+                        continue
+                    p.chapter_id = c.id
+                    p.subject_id = c.subject_id
+                    updated += 1
+                await db.commit()
+
+        task["status"] = "done"
+        task["progress"] = 100
+        task["stage"] = "完成"
+        task["result"] = {"updated": updated, "total": total}
+    except Exception as e:  # noqa: BLE001
+        task["status"] = "error"
+        task["error"] = str(e)
+
+
+@router.post("/classify-chapters-async")
+async def classify_chapters_async():
+    task_id = uuid.uuid4().hex
+    _CLASSIFY_TASKS[task_id] = {
+        "status": "running",
+        "progress": 0,
+        "stage": "准备中…",
+        "total": 0,
+        "result": None,
+        "error": None,
+    }
+    asyncio.create_task(_run_classify(task_id))
+    return {"task_id": task_id}
+
+
+@router.get("/classify-chapters/progress/{task_id}")
+async def classify_chapters_progress(task_id: str):
+    task = _CLASSIFY_TASKS.get(task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="任务不存在")
+    return task
