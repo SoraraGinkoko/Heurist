@@ -10,6 +10,9 @@ from app.models.technique import Technique
 from app.models.problem import Problem, Solution
 from app.models.setting import AppSetting
 from app.models.usage import LlmUsage
+from app.models.document import Document, DocumentChunk
+from app.models.evidence import TechniqueEvidence
+from app.models.knowledge import KnowledgeContent, KnowledgePointRelation
 
 __all__ = [
     "Base",
@@ -22,6 +25,11 @@ __all__ = [
     "Solution",
     "AppSetting",
     "LlmUsage",
+    "Document",
+    "DocumentChunk",
+    "TechniqueEvidence",
+    "KnowledgeContent",
+    "KnowledgePointRelation",
     "problem_knowledge_points",
     "problem_question_types",
     "problem_techniques",

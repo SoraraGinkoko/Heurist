@@ -32,6 +32,8 @@ class Technique(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(100))
     category: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    # 抽象层级：general（通用）/ specific（特定）/ single_question（单题技巧）
+    level: Mapped[str] = mapped_column(String(20), default="specific")
     recognition_features: Mapped[str | None] = mapped_column(Text, nullable=True)
     applicability_conditions: Mapped[str | None] = mapped_column(Text, nullable=True)
     core_strategy: Mapped[str | None] = mapped_column(Text, nullable=True)
