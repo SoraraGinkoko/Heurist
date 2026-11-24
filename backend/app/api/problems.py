@@ -26,6 +26,7 @@ async def list_problems(
     is_favorite: bool | None = None,
     strategy_analyzed: bool | None = None,
     has_answer: bool | None = None,
+    strategy_status: str | None = None,
     db: AsyncSession = Depends(get_db),
 ):
     total, items = await problem_service.list_problems(
@@ -42,6 +43,7 @@ async def list_problems(
         is_favorite=is_favorite,
         strategy_analyzed=strategy_analyzed,
         has_answer=has_answer,
+        strategy_status=strategy_status,
     )
     return {"total": total, "items": items}
 

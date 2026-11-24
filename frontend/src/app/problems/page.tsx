@@ -29,8 +29,9 @@ export default function ProblemsPage() {
   const [difficulty, setDifficulty] = useState<number | "">("");
   const [reviewStatus, setReviewStatus] = useState("");
   const [isFavorite, setIsFavorite] = useState<"all" | "true" | "false">("all");
-  const [strategyAnalyzed, setStrategyAnalyzed] = useState<"all" | "true" | "false">("all");
-  const [hasAnswer, setHasAnswer] = useState<"all" | "true" | "false">("all");
+  const [strategyStatus, setStrategyStatus] = useState<
+    "" | "not_analyzed" | "analyzed" | "ineligible"
+  >("");
 
   const [page, setPage] = useState(1);
   const [items, setItems] = useState<Problem[]>([]);
@@ -66,15 +67,14 @@ export default function ProblemsPage() {
         difficulty: difficulty === "" ? undefined : difficulty,
         review_status: reviewStatus || undefined,
         is_favorite: isFavorite === "all" ? undefined : isFavorite === "true",
-        strategy_analyzed: strategyAnalyzed === "all" ? undefined : strategyAnalyzed === "true",
-        has_answer: hasAnswer === "all" ? undefined : hasAnswer === "true",
+        strategy_status: strategyStatus || undefined,
       })
       .then((r) => {
         setItems(r.items);
         setTotal(r.total);
       })
       .catch((e) => setError(e.message));
-  }, [page, q, subjectId, chapterId, kpId, qtId, difficulty, reviewStatus, isFavorite, strategyAnalyzed, hasAnswer]);
+  }, [page, q, subjectId, chapterId, kpId, qtId, difficulty, reviewStatus, isFavorite, strategyStatus]);
 
   useEffect(() => {
     load();
@@ -205,15 +205,11 @@ export default function ProblemsPage() {
           <option value="true">仅收藏</option>
           <option value="false">未收藏</option>
         </select>
-        <select className={selectCls} value={strategyAnalyzed} onChange={(e) => { setStrategyAnalyzed(e.target.value as "all" | "true" | "false"); resetPage(); }}>
-          <option value="all">策略/全部</option>
-          <option value="false">未分析策略</option>
-          <option value="true">已分析策略</option>
-        </select>
-        <select className={selectCls} value={hasAnswer} onChange={(e) => { setHasAnswer(e.target.value as "all" | "true" | "false"); resetPage(); }}>
-          <option value="all">答案/全部</option>
-          <option value="false">无答案</option>
-          <option value="true">有答案</option>
+        <select className={selectCls} value={strategyStatus} onChange={(e) => { setStrategyStatus(e.target.value as "" | "not_analyzed" | "analyzed" | "ineligible"); resetPage(); }}>
+          <option value="">策略状态（全部）</option>
+          <option value="not_analyzed">未分析</option>
+          <option value="analyzed">已分析</option>
+          <option value="ineligible">不可分析</option>
         </select>
       </div>
 
@@ -255,19 +251,18 @@ export default function ProblemsPage() {
                     <Link href={`/problems/${p.id}`} className="font-medium text-blue-600 hover:underline">
                       {p.is_favorite && "★ "}#{p.id}
                     </Link>
-                    <span className="ml-2 inline-flex flex-wrap gap-1 align-middle text-xs">
-                      <span className={p.strategy_analyzed ? "rounded bg-green-50 px-1.5 py-0.5 text-green-700" : "rounded bg-gray-100 px-1.5 py-0.5 text-gray-500"}>
-                        {p.strategy_analyzed ? "策略已分析" : "策略未分析"}
-                      </span>
-                      {p.has_answer === false && <span className="rounded bg-yellow-50 px-1.5 py-0.5 text-yellow-700">无答案</span>}
-                      {p.has_analysis === false && <span className="rounded bg-orange-50 px-1.5 py-0.5 text-orange-700">无解析</span>}
-                      {p.strategy_eligible === false ? (
-                        <span className="rounded bg-gray-100 px-1.5 py-0.5 text-gray-500">不可分析</span>
+                    <span className="ml-2 inline-flex align-middle">
+                      {p.strategy_analyzed ? (
+                        <span className="rounded bg-green-50 px-1.5 py-0.5 text-xs text-green-700">已分析</span>
+                      ) : p.strategy_eligible === false ? (
+                        <span
+                          className="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500"
+                          title={p.solution_source === "ai" ? "AI 生成的答案，不可分析" : "无解析，不可分析"}
+                        >
+                          不可分析
+                        </span>
                       ) : (
-                        <span className="rounded bg-blue-50 px-1.5 py-0.5 text-blue-700">可分析</span>
-                      )}
-                      {p.solution_source === "ai" && (
-                        <span className="rounded bg-red-50 px-1.5 py-0.5 text-red-600">AI答案</span>
+                        <span className="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500">未分析</span>
                       )}
                     </span>
                     <div className="mt-1 line-clamp-2 text-gray-700"><RichMath text={p.content} /></div>

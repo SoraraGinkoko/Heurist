@@ -108,12 +108,11 @@ class ProblemOut(BaseModel):
     @computed_field  # type: ignore[prop-decorator]
     @property
     def strategy_eligible(self) -> bool:
-        """是否可作为策略分析材料：有答案 + 有解析 + 答案不是 AI 生成。"""
-        return bool(
-            self.has_answer
-            and self.has_analysis
-            and (self.solution_source or "") != "ai"
-        )
+        """是否可作为策略分析材料：有解法（解析或 solutions）+ 不是 AI 生成。
+
+        注意：不要求 answer 字段，因为策略提取需要的是「解法过程」。
+        """
+        return bool(self.has_analysis and (self.solution_source or "") != "ai")
 
 
 class ProblemListOut(BaseModel):

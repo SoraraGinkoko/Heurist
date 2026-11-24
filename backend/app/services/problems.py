@@ -1,5 +1,5 @@
 from fastapi import HTTPException
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, func, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -22,6 +22,15 @@ _LOAD_OPTS = (
     selectinload(Problem.techniques),
     selectinload(Problem.subject),
     selectinload(Problem.chapter),
+)
+
+# 可作为策略材料：有解法（解析或 solutions）且不是 AI 生成
+_ELIGIBLE = and_(
+    or_(
+        and_(Problem.analysis.isnot(None), Problem.analysis != ""),
+        select(Solution.id).where(Solution.problem_id == Problem.id).exists(),
+    ),
+    or_(Problem.solution_source.is_(None), Problem.solution_source != "ai"),
 )
 
 
@@ -60,6 +69,7 @@ async def list_problems(
     is_favorite: bool | None = None,
     strategy_analyzed: bool | None = None,
     has_answer: bool | None = None,
+    strategy_status: str | None = None,
 ):
     conds = []
     if q:
@@ -84,6 +94,12 @@ async def list_problems(
         conds.append(Problem.is_favorite == is_favorite)
     if strategy_analyzed is not None:
         conds.append(Problem.strategy_analyzed == strategy_analyzed)
+    if strategy_status == "analyzed":
+        conds.append(Problem.strategy_analyzed.is_(True))
+    elif strategy_status == "not_analyzed":
+        conds.append(and_(Problem.strategy_analyzed.is_(False), _ELIGIBLE))
+    elif strategy_status == "ineligible":
+        conds.append(not_(_ELIGIBLE))
     if has_answer is not None:
         has = and_(Problem.answer.isnot(None), Problem.answer != "")
         conds.append(has if has_answer else or_(Problem.answer.is_(None), Problem.answer == ""))

@@ -46,6 +46,7 @@ export interface ProblemFilters {
   is_favorite?: boolean | null;
   strategy_analyzed?: boolean | null;
   has_answer?: boolean | null;
+  strategy_status?: string | null;
 }
 
 export const api = {
