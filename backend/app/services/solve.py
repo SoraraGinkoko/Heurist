@@ -71,12 +71,14 @@ async def solve_problem(db: AsyncSession, problem: Problem) -> dict:
         no_strategy=bool(data.get("no_strategy")),
         steps=data.get("steps"),
         answer=data.get("answer"),
+        self_check=data.get("check"),
         confidence=float(data.get("confidence") or 0),
     )
     db.add(record)
     await db.commit()
 
     logger.info("solved problem %s (no_strategy=%s)", problem.id, record.no_strategy)
+    has_standard = bool(problem.answer and problem.answer.strip())
     return {
         "record_id": record.id,
         "problem_id": problem.id,
@@ -86,8 +88,11 @@ async def solve_problem(db: AsyncSession, problem: Problem) -> dict:
         "no_strategy": record.no_strategy,
         "steps": record.steps,
         "answer": record.answer,
+        "self_check": record.self_check,
         "confidence": record.confidence,
         "candidates": briefs,
         "standard_answer": problem.answer,
         "standard_analysis": problem.analysis,
+        "has_standard_answer": has_standard,
+        "solution_source": problem.solution_source,
     }

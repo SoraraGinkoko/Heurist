@@ -21,6 +21,8 @@ class SolveRecord(Base):
     no_strategy: Mapped[bool] = mapped_column(Boolean, default=False)
     steps: Mapped[str | None] = mapped_column(Text, nullable=True)
     answer: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # 自检：代入/边界/求导等验证答案是否合理
+    self_check: Mapped[str | None] = mapped_column(Text, nullable=True)
     confidence: Mapped[float] = mapped_column(Float, default=0.0)
     model: Mapped[str | None] = mapped_column(String(50), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

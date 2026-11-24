@@ -386,11 +386,12 @@ SOLVE_PROMPT = r"""你是一名考研数学解题助教。下面给出题目，�
 2. 若【候选策略】中有适合的，**优先按它解**，并在 used_techniques 里填策略 id。
 3. 若没有合适的策略，可自由解答，但 no_strategy 填 true。
 4. 分步解答（steps），公式用 LaTeX；最终答案放 answer。
-5. 不编造；不确定的地方要明确标出。
-6. 只输出 JSON。
+5. **自检（check）**：说明你如何验证答案（代入/边界/求导/量纲等）；验证不了就写"无法自检"。
+6. 不编造；不确定的地方要明确标出。
+7. 只输出 JSON。
 
 ## 输出
-{"identified": "...", "used_techniques": [1, 2], "no_strategy": false, "steps": "...", "answer": "...", "confidence": 0.0}"""
+{"identified": "...", "used_techniques": [1, 2], "no_strategy": false, "steps": "...", "answer": "...", "check": "...", "confidence": 0.0}"""
 
 
 def build_solve_user_prompt(content: str, strategies: list[dict]) -> str:

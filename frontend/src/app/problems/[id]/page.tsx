@@ -188,8 +188,21 @@ export default function ProblemDetailPage() {
               {solveResult.answer}
             </p>
           )}
-          {solveResult.standard_answer && (
-            <p className="mt-1 text-sm text-gray-500">标准答案：{solveResult.standard_answer}</p>
+          {solveResult.self_check && (
+            <p className="mt-1 text-sm text-gray-600">
+              <b>自检：</b>
+              {solveResult.self_check}
+            </p>
+          )}
+          {solveResult.has_standard_answer ? (
+            <p className="mt-1 text-sm text-gray-500">
+              标准答案（{solveResult.solution_source === "human" ? "人工录入" : "资料原文"}）：
+              {solveResult.standard_answer}
+            </p>
+          ) : (
+            <p className="mt-1 text-sm text-yellow-700">
+              无标准答案（资料未提供），以上为 AI 自解 + 自检，建议人工确认。
+            </p>
           )}
         </section>
       )}
