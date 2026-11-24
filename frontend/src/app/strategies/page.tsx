@@ -88,12 +88,17 @@ export default function StrategiesPage() {
               {t.category && <span className="text-xs text-gray-500">· {t.category}</span>}
               <span className="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500">v{t.version ?? 1}</span>
               {t.problem_ids && t.problem_ids.length > 0 && (
-                <a
-                  href={`/problems/${t.problem_ids[0]}`}
-                  className="text-xs text-blue-600 hover:underline"
-                >
-                  案例 {t.problem_ids.length} 道
-                </a>
+                <>
+                  <a
+                    href={`/problems/${t.problem_ids[0]}`}
+                    className="text-xs text-blue-600 hover:underline"
+                  >
+                    案例 {t.problem_ids.length} 道
+                  </a>
+                  <span className="text-xs text-gray-400">
+                    成熟度 {(t.problem_ids.length / (t.problem_ids.length + 2)).toFixed(2)}
+                  </span>
+                </>
               )}
               <div className="ml-auto flex gap-1">
                 {t.problem_ids && t.problem_ids.length > 0 && (
