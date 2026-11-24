@@ -251,6 +251,7 @@ async def commit(req: ImportCommitRequest, db: AsyncSession = Depends(get_db)):
 
     created = 0
     skipped = 0
+    created_ids: list[int] = []
     for item in req.problems:
         if not _is_valid_content(item.content):
             skipped += 1
@@ -273,10 +274,11 @@ async def commit(req: ImportCommitRequest, db: AsyncSession = Depends(get_db)):
                     if s.content.strip()
                 ],
             )
-            await create_problem(db, data)
+            problem = await create_problem(db, data)
+            created_ids.append(problem.id)
             created += 1
         except Exception:  # noqa: BLE001
             logger.exception("导入单题失败")
             skipped += 1
 
-    return {"created": created, "skipped": skipped}
+    return {"created": created, "skipped": skipped, "problem_ids": created_ids}

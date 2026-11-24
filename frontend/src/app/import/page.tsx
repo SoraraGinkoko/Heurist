@@ -41,6 +41,11 @@ export default function ImportPage() {
   const [progress, setProgress] = useState(0);
   const [stage, setStage] = useState("");
   const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [committedIds, setCommittedIds] = useState<number[]>([]);
+  const [analyzingBatch, setAnalyzingBatch] = useState(false);
+  const [batchProgress, setBatchProgress] = useState(0);
+  const [batchStage, setBatchStage] = useState("");
+  const [batchMsg, setBatchMsg] = useState<string | null>(null);
 
   const analyze = async () => {
     if (!file) return;
@@ -100,10 +105,53 @@ export default function ImportPage() {
       }
       const data = await res.json();
       setCreated(data.created);
+      setCommittedIds(data.problem_ids ?? []);
       setStatus("done");
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setStatus("review");
+    }
+  };
+
+  const analyzeBatch = async () => {
+    if (committedIds.length === 0) return;
+    setAnalyzingBatch(true);
+    setBatchMsg(null);
+    setBatchProgress(0);
+    setBatchStage("准备中…");
+    try {
+      const res = await fetch(`${API}/techniques/extract-batch`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ problem_ids: committedIds }),
+      });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { detail?: string };
+        throw new Error(body.detail ?? res.statusText);
+      }
+      const start = await res.json();
+      for (;;) {
+        await new Promise((r) => setTimeout(r, 2000));
+        const pr = await fetch(`${API}/techniques/extract-batch/progress/${start.task_id}`);
+        if (!pr.ok) throw new Error(`进度查询失败 ${pr.status}`);
+        const data = await pr.json();
+        setBatchProgress(data.progress ?? 0);
+        setBatchStage(data.stage ?? "");
+        if (data.status === "done") {
+          const r = data.result ?? {};
+          setBatchMsg(
+            `策略分析完成：新建 ${r.created ?? 0} 条，并入 ${r.merged ?? 0} 条${
+              r.errors?.length ? `，${r.errors.length} 题失败` : ""
+            }`,
+          );
+          return;
+        }
+        if (data.status === "error") throw new Error(data.error ?? "分析失败");
+      }
+    } catch (e) {
+      setBatchMsg(e instanceof Error ? e.message : String(e));
+    } finally {
+      setAnalyzingBatch(false);
     }
   };
 
@@ -185,10 +233,39 @@ export default function ImportPage() {
           </p>
         )}
         {status === "done" && (
-          <p className="mt-2 text-sm text-green-700">
-            已入库 {created} 道题（状态「待审核」）。{" "}
-            <Link href="/problems" className="font-medium text-blue-600 underline">去题库查看 →</Link>
-          </p>
+          <div className="mt-2">
+            <p className="text-sm text-green-700">
+              已入库 {created} 道题（状态「待审核」）。{" "}
+              <Link href="/problems" className="font-medium text-blue-600 underline">去题库查看 →</Link>
+            </p>
+            {committedIds.length > 0 && (
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <button
+                  className="rounded-md bg-purple-600 px-3 py-1.5 text-sm text-white hover:bg-purple-700 disabled:opacity-50"
+                  disabled={analyzingBatch}
+                  onClick={analyzeBatch}
+                >
+                  {analyzingBatch ? "分析中…" : `分析本批策略（${committedIds.length} 题）`}
+                </button>
+                <Link href="/strategies" className="text-sm text-blue-600 underline">去看策略库 →</Link>
+              </div>
+            )}
+            {analyzingBatch && (
+              <div className="mt-2">
+                <div className="mb-1 flex items-center justify-between text-xs text-gray-500">
+                  <span>{batchStage}</span>
+                  <span>{batchProgress}%</span>
+                </div>
+                <div className="h-2 w-full overflow-hidden rounded-full bg-gray-200">
+                  <div
+                    className="h-full rounded-full bg-purple-600 transition-all"
+                    style={{ width: `${batchProgress}%` }}
+                  />
+                </div>
+              </div>
+            )}
+            {batchMsg && <p className="mt-2 rounded bg-blue-50 p-2 text-sm text-blue-700">{batchMsg}</p>}
+          </div>
         )}
       </div>
 

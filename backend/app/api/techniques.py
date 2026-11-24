@@ -1,16 +1,25 @@
+import asyncio
+import logging
+import uuid
+
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.db import get_db
+from app.db import SessionLocal, get_db
 from app.models import KnowledgePoint, Problem, QuestionType, Technique
 from app.models.technique import REVIEW_STATUSES
 from app.schemas.technique import TechniqueCreate, TechniqueOut, TechniqueUpdate
 from app.services import problems as problem_service
-from app.services.strategy_extract import extract_from_problem, resynthesize
+from app.services.strategy_extract import extract_and_apply, resynthesize
+
+logger = logging.getLogger("techniques")
 
 router = APIRouter()
+
+_BATCH_TASKS: dict[str, dict] = {}
 
 _LOAD = (
     selectinload(Technique.knowledge_points),
@@ -51,6 +60,18 @@ async def _load_ids(db: AsyncSession, model, ids: list[int], label: str):
 
 async def _get(db: AsyncSession, technique_id: int):
     return await db.scalar(select(Technique).where(Technique.id == technique_id).options(*_LOAD))
+
+
+async def _load_existing(db: AsyncSession) -> list[Technique]:
+    return list(
+        (
+            await db.scalars(
+                select(Technique)
+                .options(selectinload(Technique.problems))
+                .order_by(Technique.id)
+            )
+        ).all()
+    )
 
 
 @router.get("", response_model=list[TechniqueOut])
@@ -115,69 +136,86 @@ async def delete_technique(technique_id: int, db: AsyncSession = Depends(get_db)
 
 @router.post("/extract-from-problem/{problem_id}")
 async def extract_from_problem_endpoint(problem_id: int, db: AsyncSession = Depends(get_db)):
-    """从一道题的解析中提取候选策略。
-
-    与已有策略是同一方法 → 只追加支持案例（不重复建）；
-    否则新建候选策略（pending_review）并关联原题。
-    """
+    """从一道题的解析中提取候选策略（同一方法只追加案例）。"""
     problem = await problem_service.get_problem(db, problem_id)
     if problem is None:
         raise HTTPException(status_code=404, detail="题目不存在")
 
-    existing = list(
-        (
-            await db.scalars(
-                select(Technique)
-                .options(selectinload(Technique.problems))
-                .order_by(Technique.id)
-            )
-        ).all()
-    )
-    by_name = {t.name: t for t in existing}
-
-    candidates = await extract_from_problem(problem, [t.name for t in existing])
-    created: list[Technique] = []
-    merged: list[dict] = []
-    skipped: list[dict] = []
-    for c in candidates:
-        name = (c.get("name") or "").strip()
-        scope = c.get("scope") or ""
-        if not name or scope == "only_this":
-            skipped.append(
-                {"name": c.get("name"), "scope": scope, "reason": c.get("scope_reason")}
-            )
-            continue
-
-        matched_name = c.get("matched_strategy")
-        target = by_name.get(matched_name) if matched_name else None
-        if target is not None:
-            if problem not in target.problems:
-                target.problems.append(problem)
-            merged.append({"id": target.id, "name": target.name})
-            continue
-
-        technique = Technique(
-            name=name,
-            category="通用方法" if scope == "general" else "特定技巧",
-            recognition_features=c.get("recognition_features"),
-            applicability_conditions=c.get("applicability_conditions"),
-            core_strategy=c.get("core_strategy"),
-            steps=c.get("steps"),
-            pitfalls=c.get("pitfalls"),
-            review_status="pending_review",
-        )
-        technique.problems = [problem]
-        technique.knowledge_points = problem.knowledge_points
-        technique.question_types = problem.question_types
-        db.add(technique)
-        created.append(technique)
-
+    existing = await _load_existing(db)
+    result = await extract_and_apply(db, problem, existing)
     await db.commit()
     return {
-        "created": [{"id": t.id, "name": t.name, "category": t.category} for t in created],
-        "merged": merged,
-        "skipped": skipped,
+        "created": [
+            {"id": t.id, "name": t.name, "category": t.category} for t in result["created"]
+        ],
+        "merged": result["merged"],
+        "skipped": result["skipped"],
     }
+
+
+class BatchExtractRequest(BaseModel):
+    problem_ids: list[int]
+
+
+async def _run_batch(task_id: str, problem_ids: list[int]) -> None:
+    task = _BATCH_TASKS[task_id]
+    total = len(problem_ids)
+    created = 0
+    merged = 0
+    errors: list[dict] = []
+    try:
+        async with SessionLocal() as db:
+            existing = await _load_existing(db)
+            for i, pid in enumerate(problem_ids, 1):
+                task["stage"] = f"分析 {i}/{total}（题目 #{pid}）"
+                task["progress"] = int(100 * (i - 1) / total)
+                try:
+                    problem = await problem_service.get_problem(db, pid)
+                    if problem is None:
+                        errors.append({"problem_id": pid, "error": "题目不存在"})
+                        continue
+                    r = await extract_and_apply(db, problem, existing)
+                    await db.commit()
+                    created += len(r["created"])
+                    merged += len(r["merged"])
+                except Exception as e:  # noqa: BLE001
+                    await db.rollback()
+                    logger.exception("批量提取失败 problem=%s", pid)
+                    errors.append({"problem_id": pid, "error": str(e)})
+        task["status"] = "done"
+        task["progress"] = 100
+        task["stage"] = "完成"
+        task["result"] = {"created": created, "merged": merged, "errors": errors}
+    except Exception as e:  # noqa: BLE001
+        logger.exception("批量提取任务失败")
+        task["status"] = "error"
+        task["error"] = str(e)
+
+
+@router.post("/extract-batch")
+async def extract_batch(req: BatchExtractRequest):
+    """批量分析一批题目的策略（后台任务 + 轮询）。"""
+    if not req.problem_ids:
+        raise HTTPException(status_code=400, detail="problem_ids 不能为空")
+    task_id = uuid.uuid4().hex
+    _BATCH_TASKS[task_id] = {
+        "status": "running",
+        "progress": 0,
+        "stage": "准备中…",
+        "total": len(req.problem_ids),
+        "result": None,
+        "error": None,
+    }
+    asyncio.create_task(_run_batch(task_id, req.problem_ids))
+    return {"task_id": task_id, "total": len(req.problem_ids)}
+
+
+@router.get("/extract-batch/progress/{task_id}")
+async def extract_batch_progress(task_id: str):
+    task = _BATCH_TASKS.get(task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="任务不存在")
+    return task
 
 
 @router.post("/{technique_id}/resynthesize", response_model=TechniqueOut)

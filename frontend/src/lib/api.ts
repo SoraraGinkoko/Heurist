@@ -96,6 +96,20 @@ export const api = {
     remove: (id: number) => request<void>(`/techniques/${id}`, { method: "DELETE" }),
     resynthesize: (id: number) =>
       request<Technique>(`/techniques/${id}/resynthesize`, { method: "POST" }),
+    extractBatch: (problemIds: number[]) =>
+      request<{ task_id: string; total: number }>("/techniques/extract-batch", {
+        method: "POST",
+        body: JSON.stringify({ problem_ids: problemIds }),
+      }),
+    batchProgress: (taskId: string) =>
+      request<{
+        status: string;
+        progress: number;
+        stage: string;
+        total: number;
+        result: { created: number; merged: number; errors: { problem_id: number; error: string }[] } | null;
+        error: string | null;
+      }>(`/techniques/extract-batch/progress/${taskId}`),
     extractFromProblem: (problemId: number) =>
       request<{
         created: { id: number; name: string; category: string }[];

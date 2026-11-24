@@ -31,6 +31,11 @@ export default function ProblemsPage() {
   const [items, setItems] = useState<Problem[]>([]);
   const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [analyzingBatch, setAnalyzingBatch] = useState(false);
+  const [batchProgress, setBatchProgress] = useState(0);
+  const [batchStage, setBatchStage] = useState("");
+  const [batchMsg, setBatchMsg] = useState<string | null>(null);
 
   const pageSize = 20;
 
@@ -69,6 +74,51 @@ export default function ProblemsPage() {
 
   const resetPage = () => setPage(1);
 
+  const toggleSelect = (id: number) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const toggleAll = () =>
+    setSelected((prev) =>
+      prev.size === items.length ? new Set() : new Set(items.map((p) => p.id)),
+    );
+
+  const analyzeSelected = async () => {
+    const ids = Array.from(selected);
+    if (ids.length === 0) return;
+    setAnalyzingBatch(true);
+    setBatchMsg(null);
+    setBatchProgress(0);
+    setBatchStage("准备中…");
+    try {
+      const start = await api.techniques.extractBatch(ids);
+      for (;;) {
+        await new Promise((r) => setTimeout(r, 2000));
+        const data = await api.techniques.batchProgress(start.task_id);
+        setBatchProgress(data.progress ?? 0);
+        setBatchStage(data.stage ?? "");
+        if (data.status === "done") {
+          const r = data.result;
+          setBatchMsg(
+            `完成：新建 ${r?.created ?? 0} 条，并入 ${r?.merged ?? 0} 条${
+              r?.errors?.length ? `，${r.errors.length} 题失败` : ""
+            }`,
+          );
+          return;
+        }
+        if (data.status === "error") throw new Error(data.error ?? "分析失败");
+      }
+    } catch (e) {
+      setBatchMsg(e instanceof Error ? e.message : String(e));
+    } finally {
+      setAnalyzingBatch(false);
+    }
+  };
+
   const subjectName = (id: number | null) => subjects.find((s) => s.id === id)?.name ?? "—";
   const chapterName = (id: number | null) => chapters.find((c) => c.id === id)?.name ?? "—";
 
@@ -85,6 +135,21 @@ export default function ProblemsPage() {
       </div>
 
       {/* 筛选栏 */}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button
+          className="rounded-md bg-purple-600 px-3 py-1.5 text-sm text-white hover:bg-purple-700 disabled:opacity-40"
+          disabled={selected.size === 0 || analyzingBatch}
+          onClick={analyzeSelected}
+        >
+          {analyzingBatch ? "分析中…" : `批量提取策略（${selected.size}）`}
+        </button>
+        <Link href="/strategies" className="text-sm text-blue-600 underline">策略库 →</Link>
+        {analyzingBatch && (
+          <span className="text-sm text-gray-500">{batchStage} {batchProgress}%</span>
+        )}
+        {batchMsg && <span className="text-sm text-blue-700">{batchMsg}</span>}
+      </div>
+
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <input
           className="w-56 rounded-md border border-gray-300 px-2 py-1.5 text-sm"
@@ -132,6 +197,13 @@ export default function ProblemsPage() {
         <table className="w-full text-sm">
           <thead className="border-b border-gray-200 bg-gray-50 text-left text-xs text-gray-500">
             <tr>
+              <th className="px-2 py-2">
+                <input
+                  type="checkbox"
+                  checked={items.length > 0 && selected.size === items.length}
+                  onChange={toggleAll}
+                />
+              </th>
               <th className="px-4 py-2">题目</th>
               <th className="px-4 py-2">科目/章节</th>
               <th className="px-4 py-2">难度</th>
@@ -141,10 +213,17 @@ export default function ProblemsPage() {
           </thead>
           <tbody>
             {items.length === 0 ? (
-              <tr><td colSpan={5} className="px-4 py-8 text-center text-gray-400">暂无题目</td></tr>
+              <tr><td colSpan={6} className="px-4 py-8 text-center text-gray-400">暂无题目</td></tr>
             ) : (
               items.map((p) => (
                 <tr key={p.id} className="border-b border-gray-100 hover:bg-gray-50">
+                  <td className="px-2 py-3">
+                    <input
+                      type="checkbox"
+                      checked={selected.has(p.id)}
+                      onChange={() => toggleSelect(p.id)}
+                    />
+                  </td>
                   <td className="px-4 py-3">
                     <Link href={`/problems/${p.id}`} className="font-medium text-blue-600 hover:underline">
                       {p.is_favorite && "★ "}#{p.id}
