@@ -90,3 +90,31 @@ export interface ProblemList {
   total: number;
   items: Problem[];
 }
+
+export interface LlmSettings {
+  base_url: string;
+  api_key_masked: string;
+  has_key: boolean;
+  model: string;
+  temperature: number;
+  price_input_per_1m: number;
+  price_output_per_1m: number;
+}
+
+export interface UsageStats {
+  total: {
+    prompt_tokens: number;
+    completion_tokens: number;
+    total_tokens: number;
+    cost: number;
+    calls: number;
+  };
+  by_purpose: {
+    purpose: string;
+    prompt_tokens: number;
+    completion_tokens: number;
+    cost: number;
+    calls: number;
+  }[];
+  by_day: { date: string; total_tokens: number; cost: number }[];
+}

@@ -1,11 +1,13 @@
 import type {
   Chapter,
   KnowledgePoint,
+  LlmSettings,
   Problem,
   ProblemList,
   QuestionType,
   Subject,
   Technique,
+  UsageStats,
 } from "./types";
 
 const BASE = process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:8000/api";
@@ -116,5 +118,14 @@ export const api = {
         merged: { id: number; name: string }[];
         skipped: { name: string; scope: string; reason: string }[];
       }>(`/techniques/extract-from-problem/${problemId}`, { method: "POST" }),
+  },
+  settings: {
+    getLlm: () => request<LlmSettings>("/settings/llm"),
+    updateLlm: (data: Record<string, unknown>) =>
+      request<LlmSettings>("/settings/llm", { method: "PUT", body: JSON.stringify(data) }),
+    testLlm: () =>
+      request<{ ok: boolean; message: string }>("/settings/llm/test", { method: "POST" }),
+    usage: () => request<UsageStats>("/settings/usage"),
+    clearUsage: () => request<{ ok: boolean }>("/settings/usage", { method: "DELETE" }),
   },
 };

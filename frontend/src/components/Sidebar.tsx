@@ -10,6 +10,7 @@ const nav = [
   { href: "/import", label: "PDF 导入" },
   { href: "/strategies", label: "策略库" },
   { href: "/taxonomy", label: "知识体系" },
+  { href: "/settings", label: "设置" },
 ];
 
 export function Sidebar() {
