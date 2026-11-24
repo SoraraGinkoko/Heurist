@@ -1,5 +1,6 @@
 import type {
   Chapter,
+  ImpProblem,
   KnowledgePoint,
   LlmSettings,
   Problem,
@@ -205,6 +206,10 @@ export const api = {
           order_index: number;
         }[]
       >(`/documents/${id}/chunks`),
+    extractProblems: (id: number) =>
+      request<{ problems: ImpProblem[]; count: number }>(`/documents/${id}/extract-problems`, {
+        method: "POST",
+      }),
     importPdf: async (file: File, docType: string) => {
       const fd = new FormData();
       fd.append("file", file);
@@ -215,6 +220,13 @@ export const api = {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return (await res.json()) as { id: number; chunks: number };
     },
+  },
+  import: {
+    commit: (data: Record<string, unknown>) =>
+      request<{ created: number; skipped: number; problem_ids: number[] }>("/import/commit", {
+        method: "POST",
+        body: JSON.stringify(data),
+      }),
   },
   knowledge: {
     tree: () =>

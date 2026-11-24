@@ -28,6 +28,25 @@ export interface QuestionType {
   children?: QuestionType[];
 }
 
+export interface ImpSolution {
+  kind: string;
+  title: string | null;
+  content: string;
+}
+
+export interface ImpProblem {
+  content: string;
+  answer: string | null;
+  analysis: string | null;
+  solutions: ImpSolution[];
+  difficulty: number;
+  knowledge_points: string[];
+  question_types: string[];
+  source_page: number | null;
+  confidence: number | null;
+  notes: string | null;
+}
+
 export interface Evidence {
   id: number;
   evidence_type: string;

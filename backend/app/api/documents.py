@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
-from app.models import Document, DocumentChunk
+from app.models import Document, DocumentChunk, KnowledgePoint, QuestionType
 from app.services.documents import import_markdown
 
 router = APIRouter()
@@ -74,6 +74,39 @@ async def list_chunks(document_id: int, db: AsyncSession = Depends(get_db)):
         }
         for c in chunks
     ]
+
+
+@router.post("/{document_id}/extract-problems")
+async def extract_problems(document_id: int, db: AsyncSession = Depends(get_db)):
+    """把文档里的 problem 块结构化进题库候选（不入库，返回给前端审核）。"""
+    from app.services.import_pipeline import analyze_markdown
+
+    doc = await db.get(Document, document_id)
+    if doc is None:
+        raise HTTPException(status_code=404, detail="文档不存在")
+
+    chunks = list(
+        (
+            await db.scalars(
+                select(DocumentChunk)
+                .where(DocumentChunk.document_id == document_id)
+                .order_by(DocumentChunk.order_index)
+            )
+        ).all()
+    )
+    problem_chunks = [
+        c
+        for c in chunks
+        if c.primary_type == "problem" or "problem" in (c.tags or [])
+    ]
+    if not problem_chunks:
+        return {"problems": [], "count": 0}
+
+    md = "\n\n".join(c.content for c in problem_chunks if c.content.strip())
+    kps = list((await db.scalars(select(KnowledgePoint.name))).all())
+    qts = list((await db.scalars(select(QuestionType.name))).all())
+    problems = await analyze_markdown(md, kps, qts, batch_size=5)
+    return {"problems": problems, "count": len(problems)}
 
 
 @router.delete("/{document_id}", status_code=204)

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import type { ImpProblem } from "@/lib/types";
 import { RichMath } from "@/components/Latex";
 
 interface Doc {
@@ -32,11 +33,17 @@ const TYPE_LABELS: Record<string, string> = {
   other: "其他",
 };
 
+const inputCls = "w-full rounded border border-gray-300 px-2 py-1 text-sm font-mono";
+
 export default function DocumentsPage() {
   const [docs, setDocs] = useState<Doc[]>([]);
   const [docId, setDocId] = useState<number | null>(null);
+  const [docTitle, setDocTitle] = useState("");
   const [chunks, setChunks] = useState<Chunk[]>([]);
+  const [problems, setProblems] = useState<ImpProblem[]>([]);
   const [busy, setBusy] = useState(false);
+  const [loadingProblems, setLoadingProblems] = useState(false);
+  const [committing, setCommitting] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [docType, setDocType] = useState("lecture");
@@ -47,21 +54,38 @@ export default function DocumentsPage() {
 
   useEffect(() => loadDocs(), [loadDocs]);
 
-  const loadChunks = useCallback((id: number) => {
+  const loadChunks = useCallback((id: number, title?: string) => {
     setDocId(id);
+    if (title) setDocTitle(title);
     api.documents.chunks(id).then(setChunks).catch((e) => setError(e.message));
+  }, []);
+
+  const loadProblems = useCallback(async (id: number) => {
+    setLoadingProblems(true);
+    setError(null);
+    try {
+      const r = await api.documents.extractProblems(id);
+      setProblems(r.problems ?? []);
+      setMsg(`识别到 ${r.problems?.length ?? 0} 道题`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setLoadingProblems(false);
+    }
   }, []);
 
   const upload = async (file: File) => {
     setBusy(true);
     setMsg(null);
     setError(null);
+    setProblems([]);
     try {
       if (file.name.toLowerCase().endsWith(".pdf")) {
         const r = await api.documents.importPdf(file, docType);
         setMsg(`已入库 ${r.chunks} 块（MinerU 解析）`);
         loadDocs();
-        loadChunks(r.id);
+        loadChunks(r.id, file.name);
+        await loadProblems(r.id);
       } else {
         const text = await file.text();
         const r = await api.documents.create({
@@ -72,12 +96,33 @@ export default function DocumentsPage() {
         });
         setMsg(`已入库 ${r.chunks} 块`);
         loadDocs();
-        loadChunks(r.id);
+        loadChunks(r.id, file.name);
+        await loadProblems(r.id);
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const commitProblems = async () => {
+    if (problems.length === 0) return;
+    setCommitting(true);
+    setError(null);
+    try {
+      const r = await api.import.commit({
+        source_name: docTitle || "资料导入",
+        pdf_file: docTitle,
+        page_images: [],
+        problems,
+      });
+      setMsg(`已入库 ${r.created} 题，跳过 ${r.skipped} 题`);
+      setProblems([]);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setCommitting(false);
     }
   };
 
@@ -99,11 +144,16 @@ export default function DocumentsPage() {
     }
   };
 
+  const updateProblem = (i: number, patch: Partial<ImpProblem>) =>
+    setProblems((prev) => prev.map((p, idx) => (idx === i ? { ...p, ...patch } : p)));
+  const removeProblem = (i: number) =>
+    setProblems((prev) => prev.filter((_, idx) => idx !== i));
+
   return (
-    <div className="max-w-5xl">
-      <h1 className="text-2xl font-bold">资料</h1>
+    <div className="max-w-6xl">
+      <h1 className="text-2xl font-bold">资料导入</h1>
       <p className="mt-1 text-sm text-gray-500">
-        上传 PDF / Markdown，自动分块 + 多标签分类；讲义块可提取策略与知识点。
+        上传一次 → 自动分块 → 题目块结构化进题库、讲义块提策略 / 提知识点。
       </p>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -121,16 +171,55 @@ export default function DocumentsPage() {
           type="file"
           accept=".pdf,.md,.txt"
           className="text-sm"
+          disabled={busy}
           onChange={(e) => {
             const f = e.target.files?.[0];
             if (f) upload(f);
           }}
         />
         {busy && <span className="text-sm text-gray-500">处理中…（PDF 约 1–3 分钟）</span>}
+        {loadingProblems && <span className="text-sm text-gray-500">结构化题目中…</span>}
       </div>
 
       {error && <p className="mt-3 rounded bg-red-50 p-2 text-sm text-red-600">{error}</p>}
       {msg && <p className="mt-3 rounded bg-blue-50 p-2 text-sm text-blue-700">{msg}</p>}
+
+      {problems.length > 0 && (
+        <section className="mt-4 rounded-lg border border-gray-200 bg-white p-4">
+          <div className="mb-2 flex items-center justify-between">
+            <span className="text-sm text-gray-600">
+              识别到 <b>{problems.length}</b> 道题（可编辑后入库）
+            </span>
+            <button
+              className="rounded-md bg-green-600 px-4 py-2 text-sm text-white hover:bg-green-700 disabled:opacity-50"
+              disabled={committing}
+              onClick={commitProblems}
+            >
+              {committing ? "入库中…" : `确认入库（${problems.length} 题）`}
+            </button>
+          </div>
+          <div className="max-h-[50vh] space-y-2 overflow-y-auto pr-1">
+            {problems.map((p, i) => (
+              <div key={i} className="rounded border border-gray-200 p-2">
+                <div className="mb-1 flex items-center justify-between text-xs text-gray-400">
+                  <span>#{i + 1} · 难度 {p.difficulty}</span>
+                  <button className="text-red-400 hover:underline" onClick={() => removeProblem(i)}>
+                    删除
+                  </button>
+                </div>
+                <textarea
+                  className={`${inputCls} min-h-[40px]`}
+                  value={p.content}
+                  onChange={(e) => updateProblem(i, { content: e.target.value })}
+                />
+                <div className="mt-1 text-sm text-gray-700">
+                  <RichMath text={p.content} />
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <div className="mt-4 flex gap-4">
         <div className="w-56 shrink-0 space-y-1">
@@ -141,7 +230,7 @@ export default function DocumentsPage() {
               className={`block w-full truncate rounded px-2 py-1 text-left text-sm ${
                 docId === d.id ? "bg-blue-50 text-blue-700" : "text-gray-600 hover:bg-gray-100"
               }`}
-              onClick={() => loadChunks(d.id)}
+              onClick={() => loadChunks(d.id, d.title)}
             >
               #{d.id} {d.title}
             </button>
