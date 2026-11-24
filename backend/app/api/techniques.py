@@ -187,13 +187,17 @@ async def extract_from_problem_endpoint(problem_id: int, db: AsyncSession = Depe
 
 class BatchExtractRequest(BaseModel):
     problem_ids: list[int]
+    skip_analyzed: bool = True  # 默认跳过已分析过的题，避免重复消耗
 
 
-async def _run_batch(task_id: str, problem_ids: list[int]) -> None:
+async def _run_batch(
+    task_id: str, problem_ids: list[int], skip_analyzed: bool = True
+) -> None:
     task = _BATCH_TASKS[task_id]
     total = len(problem_ids)
     created = 0
     merged = 0
+    skipped = 0
     errors: list[dict] = []
     try:
         async with SessionLocal() as db:
@@ -207,6 +211,9 @@ async def _run_batch(task_id: str, problem_ids: list[int]) -> None:
                     if problem is None:
                         errors.append({"problem_id": pid, "error": "题目不存在"})
                         continue
+                    if skip_analyzed and problem.strategy_analyzed:
+                        skipped += 1
+                        continue
                     r = await extract_and_apply(db, problem, existing, auto_review=auto_review)
                     await db.commit()
                     created += len(r["created"])
@@ -218,7 +225,12 @@ async def _run_batch(task_id: str, problem_ids: list[int]) -> None:
         task["status"] = "done"
         task["progress"] = 100
         task["stage"] = "完成"
-        task["result"] = {"created": created, "merged": merged, "errors": errors}
+        task["result"] = {
+            "created": created,
+            "merged": merged,
+            "skipped": skipped,
+            "errors": errors,
+        }
     except Exception as e:  # noqa: BLE001
         logger.exception("批量提取任务失败")
         task["status"] = "error"
@@ -239,7 +251,7 @@ async def extract_batch(req: BatchExtractRequest):
         "result": None,
         "error": None,
     }
-    asyncio.create_task(_run_batch(task_id, req.problem_ids))
+    asyncio.create_task(_run_batch(task_id, req.problem_ids, req.skip_analyzed))
     return {"task_id": task_id, "total": len(req.problem_ids)}
 
 
