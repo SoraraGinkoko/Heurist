@@ -53,3 +53,19 @@ technique_question_types = Table(
         primary_key=True,
     ),
 )
+
+# 技巧 ↔ 知识点（技巧关联哪些知识点）
+technique_knowledge_points = Table(
+    "technique_knowledge_points",
+    Base.metadata,
+    Column(
+        "technique_id",
+        ForeignKey("techniques.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    Column(
+        "knowledge_point_id",
+        ForeignKey("knowledge_points.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+)
