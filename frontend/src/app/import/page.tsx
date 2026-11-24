@@ -40,6 +40,7 @@ export default function ImportPage() {
   const [pageErrors, setPageErrors] = useState<{ page: number; error: string }[]>([]);
   const [progress, setProgress] = useState(0);
   const [stage, setStage] = useState("");
+  const [selected, setSelected] = useState<Set<number>>(new Set());
 
   const analyze = async () => {
     if (!file) return;
@@ -111,7 +112,24 @@ export default function ImportPage() {
 
   const updateAt = (i: number, patch: Partial<ImpProblem>) =>
     setProblems((prev) => prev.map((p, idx) => (idx === i ? { ...p, ...patch } : p)));
-  const removeAt = (i: number) => setProblems((prev) => prev.filter((_, idx) => idx !== i));
+  const removeAt = (i: number) => {
+    setProblems((prev) => prev.filter((_, idx) => idx !== i));
+    setSelected(new Set());
+  };
+  const toggleSelect = (i: number) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(i)) next.delete(i);
+      else next.add(i);
+      return next;
+    });
+  const toggleAll = () =>
+    setSelected((prev) => (prev.size === problems.length ? new Set() : new Set(problems.map((_, i) => i))));
+  const removeSelected = () => {
+    if (selected.size === 0) return;
+    setProblems((prev) => prev.filter((_, idx) => !selected.has(idx)));
+    setSelected(new Set());
+  };
 
   const reviewing = status === "review" || status === "committing" || status === "done";
   const inputCls = "w-full rounded border border-gray-300 px-2 py-1 text-sm font-mono";
@@ -213,22 +231,45 @@ export default function ImportPage() {
           {/* 右：题目审核 */}
           <div className="w-1/2">
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-sm text-gray-600">
+              <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-600">
+                <input
+                  type="checkbox"
+                  checked={problems.length > 0 && selected.size === problems.length}
+                  onChange={toggleAll}
+                />
                 识别到 <b>{problems.length}</b> 道题
-              </span>
-              <button
-                className="rounded-md bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-50"
-                disabled={status === "committing"}
-                onClick={commit}
-              >
-                {status === "committing" ? "入库中…" : `确认入库（${problems.length} 题）`}
-              </button>
+              </label>
+              <div className="flex items-center gap-2">
+                <button
+                  className="rounded-md border border-red-200 px-3 py-2 text-sm text-red-600 hover:bg-red-50 disabled:opacity-40"
+                  disabled={selected.size === 0 || status === "committing"}
+                  onClick={removeSelected}
+                >
+                  删除选中（{selected.size}）
+                </button>
+                <button
+                  className="rounded-md bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-50"
+                  disabled={status === "committing"}
+                  onClick={commit}
+                >
+                  {status === "committing" ? "入库中…" : `确认入库（${problems.length} 题）`}
+                </button>
+              </div>
             </div>
 
             <div className="space-y-3">
               {problems.map((p, i) => (
-                <div key={i} className="rounded-lg border border-gray-200 bg-white p-3">
+                <div
+                  key={i}
+                  className={`rounded-lg border p-3 ${selected.has(i) ? "border-blue-400 bg-blue-50" : "border-gray-200 bg-white"}`}
+                >
                   <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-gray-500">
+                    <input
+                      type="checkbox"
+                      className="cursor-pointer"
+                      checked={selected.has(i)}
+                      onChange={() => toggleSelect(i)}
+                    />
                     {p.source_page ? (
                       <button
                         className="rounded bg-blue-50 px-2 py-0.5 text-blue-700 hover:bg-blue-100"
