@@ -1,3 +1,5 @@
+import asyncio
+import logging
 import uuid
 from pathlib import Path
 
@@ -6,11 +8,15 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db import get_db
+from app.db import SessionLocal, get_db
 from app.models import Document, DocumentChunk, KnowledgePoint, QuestionType
 from app.services.documents import import_markdown
 
+logger = logging.getLogger("documents")
+
 router = APIRouter()
+
+_DOC_TASKS: dict[str, dict] = {}
 
 
 class DocumentIn(BaseModel):
@@ -107,6 +113,75 @@ async def extract_problems(document_id: int, db: AsyncSession = Depends(get_db))
     qts = list((await db.scalars(select(QuestionType.name))).all())
     problems = await analyze_markdown(md, kps, qts, batch_size=5)
     return {"problems": problems, "count": len(problems)}
+
+
+async def _run_extract_problems(document_id: int, task_id: str) -> None:
+    task = _DOC_TASKS[task_id]
+    try:
+        from app.services.import_pipeline import analyze_markdown
+
+        async with SessionLocal() as db:
+            chunks = list(
+                (
+                    await db.scalars(
+                        select(DocumentChunk)
+                        .where(DocumentChunk.document_id == document_id)
+                        .order_by(DocumentChunk.order_index)
+                    )
+                ).all()
+            )
+            problem_chunks = [
+                c for c in chunks if c.primary_type == "problem" or "problem" in (c.tags or [])
+            ]
+            if not problem_chunks:
+                task["status"] = "done"
+                task["progress"] = 100
+                task["stage"] = "没有题目块"
+                task["problems"] = []
+                return
+            md = "\n\n".join(c.content for c in problem_chunks if c.content.strip())
+            kps = list((await db.scalars(select(KnowledgePoint.name))).all())
+            qts = list((await db.scalars(select(QuestionType.name))).all())
+
+        def cb(done: int, total: int, questions: int) -> None:
+            task["progress"] = int(100 * done / max(1, total))
+            task["stage"] = f"结构化 {done}/{total} 批（共 {questions} 题）"
+
+        problems = await analyze_markdown(md, kps, qts, batch_size=5, progress_cb=cb)
+        task["problems"] = problems
+        task["status"] = "done"
+        task["progress"] = 100
+        task["stage"] = "完成"
+    except Exception as e:  # noqa: BLE001
+        logger.exception("文档题目结构化失败")
+        task["status"] = "error"
+        task["error"] = str(e)
+
+
+@router.post("/{document_id}/extract-problems-async")
+async def extract_problems_async(
+    document_id: int, db: AsyncSession = Depends(get_db)
+):
+    if await db.get(Document, document_id) is None:
+        raise HTTPException(status_code=404, detail="文档不存在")
+    task_id = uuid.uuid4().hex
+    _DOC_TASKS[task_id] = {
+        "status": "running",
+        "progress": 0,
+        "stage": "准备中…",
+        "problems": None,
+        "error": None,
+    }
+    asyncio.create_task(_run_extract_problems(document_id, task_id))
+    return {"task_id": task_id}
+
+
+@router.get("/extract-problems/progress/{task_id}")
+async def extract_problems_progress(task_id: str):
+    task = _DOC_TASKS.get(task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="任务不存在")
+    return task
 
 
 @router.delete("/{document_id}", status_code=204)

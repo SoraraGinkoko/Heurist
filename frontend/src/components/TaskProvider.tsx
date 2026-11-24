@@ -11,7 +11,7 @@ import {
 
 const API = process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:8000/api";
 
-export type TaskType = "import" | "strategy" | "review";
+export type TaskType = "import" | "strategy" | "review" | "doc-problems";
 
 export interface GlobalTask {
   key: string;
@@ -45,6 +45,7 @@ const ENDPOINT: Record<TaskType, string> = {
   import: "/import/progress/",
   strategy: "/techniques/extract-batch/progress/",
   review: "/techniques/ai-review/progress/",
+  "doc-problems": "/documents/extract-problems/progress/",
 };
 
 export function TaskProvider({ children }: { children: React.ReactNode }) {

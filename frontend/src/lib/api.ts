@@ -210,6 +210,16 @@ export const api = {
       request<{ problems: ImpProblem[]; count: number }>(`/documents/${id}/extract-problems`, {
         method: "POST",
       }),
+    extractProblemsAsync: (id: number) =>
+      request<{ task_id: string }>(`/documents/${id}/extract-problems-async`, { method: "POST" }),
+    problemsProgress: (taskId: string) =>
+      request<{
+        status: string;
+        progress: number;
+        stage: string;
+        problems: ImpProblem[] | null;
+        error: string | null;
+      }>(`/documents/extract-problems/progress/${taskId}`),
     importPdf: async (file: File, docType: string) => {
       const fd = new FormData();
       fd.append("file", file);

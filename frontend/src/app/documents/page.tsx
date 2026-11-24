@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import type { ImpProblem } from "@/lib/types";
 import { RichMath } from "@/components/Latex";
+import { useTasks } from "@/components/TaskProvider";
 
 interface Doc {
   id: number;
@@ -36,6 +37,7 @@ const TYPE_LABELS: Record<string, string> = {
 const inputCls = "w-full rounded border border-gray-300 px-2 py-1 text-sm font-mono";
 
 export default function DocumentsPage() {
+  const { track } = useTasks();
   const [docs, setDocs] = useState<Doc[]>([]);
   const [docId, setDocId] = useState<number | null>(null);
   const [docTitle, setDocTitle] = useState("");
@@ -60,19 +62,32 @@ export default function DocumentsPage() {
     api.documents.chunks(id).then(setChunks).catch((e) => setError(e.message));
   }, []);
 
-  const loadProblems = useCallback(async (id: number) => {
-    setLoadingProblems(true);
-    setError(null);
-    try {
-      const r = await api.documents.extractProblems(id);
-      setProblems(r.problems ?? []);
-      setMsg(`识别到 ${r.problems?.length ?? 0} 道题`);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setLoadingProblems(false);
-    }
-  }, []);
+  const loadProblems = useCallback(
+    async (id: number) => {
+      setLoadingProblems(true);
+      setError(null);
+      try {
+        const start = await api.documents.extractProblemsAsync(id);
+        track("doc-problems", start.task_id, "题目结构化");
+        for (;;) {
+          await new Promise((r) => setTimeout(r, 2000));
+          const data = await api.documents.problemsProgress(start.task_id);
+          if (data.status === "done") {
+            const list = data.problems ?? [];
+            setProblems(list);
+            setMsg(`识别到 ${list.length} 道题`);
+            return;
+          }
+          if (data.status === "error") throw new Error(data.error ?? "结构化失败");
+        }
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e));
+      } finally {
+        setLoadingProblems(false);
+      }
+    },
+    [track],
+  );
 
   const upload = async (file: File) => {
     setBusy(true);
