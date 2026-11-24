@@ -132,7 +132,7 @@ export default function ProblemDetailPage() {
             disabled={solving}
             onClick={handleSolve}
           >
-            {solving ? "解题中…" : "AI 解题"}
+            {solving ? "解题中…" : solveResult ? "重新生成" : "AI 解题"}
           </button>
           <button
             className="rounded border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50"
