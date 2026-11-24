@@ -183,22 +183,22 @@ export default function ProblemDetailPage() {
             </div>
           )}
           {solveResult.answer && (
-            <p className="mt-2 text-sm">
+            <div className="mt-2 text-sm">
               <b>答案：</b>
-              {solveResult.answer}
-            </p>
+              <RichMath text={solveResult.answer} />
+            </div>
           )}
           {solveResult.self_check && (
-            <p className="mt-1 text-sm text-gray-600">
+            <div className="mt-1 text-sm text-gray-600">
               <b>自检：</b>
-              {solveResult.self_check}
-            </p>
+              <RichMath text={solveResult.self_check} />
+            </div>
           )}
           {solveResult.has_standard_answer ? (
-            <p className="mt-1 text-sm text-gray-500">
+            <div className="mt-1 text-sm text-gray-500">
               标准答案（{solveResult.solution_source === "human" ? "人工录入" : "资料原文"}）：
-              {solveResult.standard_answer}
-            </p>
+              <RichMath text={solveResult.standard_answer ?? ""} />
+            </div>
           ) : (
             <p className="mt-1 text-sm text-yellow-700">
               无标准答案（资料未提供），以上为 AI 自解 + 自检，建议人工确认。
