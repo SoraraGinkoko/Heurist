@@ -124,10 +124,11 @@ export default function ProblemsPage() {
         if (data.status === "done") {
           const r = data.result;
           setBatchMsg(
-            `完成：新建 ${r?.created ?? 0} 条，并入 ${r?.merged ?? 0} 条${
-              r?.errors?.length ? `，${r.errors.length} 题失败` : ""
-            }`,
+            `完成：新建 ${r?.created ?? 0} 条，并入 ${r?.merged ?? 0} 条` +
+              (r?.skipped ? `，跳过 ${r.skipped} 题（已分析）` : "") +
+              (r?.errors?.length ? `，${r.errors.length} 题失败` : ""),
           );
+          load();
           return;
         }
         if (data.status === "error") throw new Error(data.error ?? "分析失败");
@@ -136,6 +137,7 @@ export default function ProblemsPage() {
       setBatchMsg(e instanceof Error ? e.message : String(e));
     } finally {
       setAnalyzingBatch(false);
+      load();
     }
   };
 

@@ -136,7 +136,12 @@ export const api = {
         progress: number;
         stage: string;
         total: number;
-        result: { created: number; merged: number; errors: { problem_id: number; error: string }[] } | null;
+        result: {
+          created: number;
+          merged: number;
+          skipped?: number;
+          errors: { problem_id: number; error: string }[];
+        } | null;
         error: string | null;
       }>(`/techniques/extract-batch/progress/${taskId}`),
     aiReview: (id: number) =>
