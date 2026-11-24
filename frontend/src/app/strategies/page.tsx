@@ -37,6 +37,15 @@ export default function StrategiesPage() {
     }
   };
 
+  const resynthesize = async (id: number) => {
+    try {
+      await api.techniques.resynthesize(id);
+      load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
   const remove = async (id: number) => {
     if (!confirm("删除该策略？")) return;
     try {
@@ -77,6 +86,7 @@ export default function StrategiesPage() {
               </span>
               <span className="font-medium">{t.name}</span>
               {t.category && <span className="text-xs text-gray-500">· {t.category}</span>}
+              <span className="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500">v{t.version ?? 1}</span>
               {t.problem_ids && t.problem_ids.length > 0 && (
                 <a
                   href={`/problems/${t.problem_ids[0]}`}
@@ -86,6 +96,11 @@ export default function StrategiesPage() {
                 </a>
               )}
               <div className="ml-auto flex gap-1">
+                {t.problem_ids && t.problem_ids.length > 0 && (
+                  <button className="rounded bg-purple-50 px-2 py-1 text-xs text-purple-700 hover:bg-purple-100" onClick={() => resynthesize(t.id)}>
+                    重新归纳
+                  </button>
+                )}
                 {t.review_status === "pending_review" && (
                   <button className="rounded bg-blue-50 px-2 py-1 text-xs text-blue-700 hover:bg-blue-100" onClick={() => review(t.id, "pending_verification")}>
                     通过初审

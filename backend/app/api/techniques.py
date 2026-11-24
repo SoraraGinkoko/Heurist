@@ -4,11 +4,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.db import get_db
-from app.models import KnowledgePoint, QuestionType, Technique
+from app.models import KnowledgePoint, Problem, QuestionType, Technique
 from app.models.technique import REVIEW_STATUSES
 from app.schemas.technique import TechniqueCreate, TechniqueOut, TechniqueUpdate
 from app.services import problems as problem_service
-from app.services.strategy_extract import extract_from_problem
+from app.services.strategy_extract import extract_from_problem, resynthesize
 
 router = APIRouter()
 
@@ -30,6 +30,7 @@ def _to_out(t: Technique) -> TechniqueOut:
         steps=t.steps,
         pitfalls=t.pitfalls,
         review_status=t.review_status,
+        version=t.version,
         created_at=t.created_at,
         updated_at=t.updated_at,
         knowledge_point_ids=[k.id for k in t.knowledge_points],
@@ -114,13 +115,29 @@ async def delete_technique(technique_id: int, db: AsyncSession = Depends(get_db)
 
 @router.post("/extract-from-problem/{problem_id}")
 async def extract_from_problem_endpoint(problem_id: int, db: AsyncSession = Depends(get_db)):
-    """从一道题的解析中提取候选策略，保存为 pending_review 并关联原题。"""
+    """从一道题的解析中提取候选策略。
+
+    与已有策略是同一方法 → 只追加支持案例（不重复建）；
+    否则新建候选策略（pending_review）并关联原题。
+    """
     problem = await problem_service.get_problem(db, problem_id)
     if problem is None:
         raise HTTPException(status_code=404, detail="题目不存在")
 
-    candidates = await extract_from_problem(problem)
+    existing = list(
+        (
+            await db.scalars(
+                select(Technique)
+                .options(selectinload(Technique.problems))
+                .order_by(Technique.id)
+            )
+        ).all()
+    )
+    by_name = {t.name: t for t in existing}
+
+    candidates = await extract_from_problem(problem, [t.name for t in existing])
     created: list[Technique] = []
+    merged: list[dict] = []
     skipped: list[dict] = []
     for c in candidates:
         name = (c.get("name") or "").strip()
@@ -130,6 +147,15 @@ async def extract_from_problem_endpoint(problem_id: int, db: AsyncSession = Depe
                 {"name": c.get("name"), "scope": scope, "reason": c.get("scope_reason")}
             )
             continue
+
+        matched_name = c.get("matched_strategy")
+        target = by_name.get(matched_name) if matched_name else None
+        if target is not None:
+            if problem not in target.problems:
+                target.problems.append(problem)
+            merged.append({"id": target.id, "name": target.name})
+            continue
+
         technique = Technique(
             name=name,
             category="通用方法" if scope == "general" else "特定技巧",
@@ -149,5 +175,46 @@ async def extract_from_problem_endpoint(problem_id: int, db: AsyncSession = Depe
     await db.commit()
     return {
         "created": [{"id": t.id, "name": t.name, "category": t.category} for t in created],
+        "merged": merged,
         "skipped": skipped,
     }
+
+
+@router.post("/{technique_id}/resynthesize", response_model=TechniqueOut)
+async def resynthesize_endpoint(technique_id: int, db: AsyncSession = Depends(get_db)):
+    """基于所有支持案例，重新归纳这条策略（版本 +1，回到待审核）。"""
+    technique = await _get(db, technique_id)
+    if technique is None:
+        raise HTTPException(status_code=404, detail="策略不存在")
+    if not technique.problems:
+        raise HTTPException(status_code=400, detail="该策略还没有支持案例，无法归纳")
+
+    problems = list(
+        (
+            await db.scalars(
+                select(Problem)
+                .where(Problem.id.in_([p.id for p in technique.problems]))
+                .options(selectinload(Problem.solutions))
+            )
+        ).all()
+    )
+    result = await resynthesize(technique, problems)
+    if not result.get("is_same", True):
+        raise HTTPException(
+            status_code=400, detail=f"案例并非同一方法：{result.get('reason', '')}"
+        )
+
+    technique.name = result.get("name") or technique.name
+    technique.recognition_features = (
+        result.get("recognition_features") or technique.recognition_features
+    )
+    technique.applicability_conditions = (
+        result.get("applicability_conditions") or technique.applicability_conditions
+    )
+    technique.core_strategy = result.get("core_strategy") or technique.core_strategy
+    technique.steps = result.get("steps") or technique.steps
+    technique.pitfalls = result.get("pitfalls") or technique.pitfalls
+    technique.version = (technique.version or 1) + 1
+    technique.review_status = "pending_review"
+    await db.commit()
+    return _to_out(await _get(db, technique_id))

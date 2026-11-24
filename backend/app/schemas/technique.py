@@ -41,6 +41,7 @@ class TechniqueOut(BaseModel):
     steps: str | None
     pitfalls: str | None
     review_status: str
+    version: int = 1
     created_at: datetime
     updated_at: datetime
     knowledge_point_ids: list[int] = Field(default_factory=list)

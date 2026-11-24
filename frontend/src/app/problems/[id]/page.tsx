@@ -47,14 +47,14 @@ export default function ProblemDetailPage() {
     setStrategyMsg(null);
     try {
       const r = await api.techniques.extractFromProblem(id);
+      const parts: string[] = [];
       if (r.created.length > 0) {
-        const names = r.created.map((c) => c.name).join("、");
-        setStrategyMsg(`提取到 ${r.created.length} 条候选策略：${names}（已进「策略库」待审核）`);
-      } else {
-        setStrategyMsg(
-          `未提取到可复用策略${r.skipped.length > 0 ? `（${r.skipped.length} 条被判为仅本题适用）` : ""}`,
-        );
+        parts.push(`新建 ${r.created.length} 条候选策略：${r.created.map((c) => c.name).join("、")}`);
       }
+      if (r.merged.length > 0) {
+        parts.push(`并入已有策略：${r.merged.map((m) => m.name).join("、")}`);
+      }
+      setStrategyMsg(parts.length > 0 ? `${parts.join("；")}（策略库待审核）` : "未提取到可复用策略");
     } catch (e) {
       setStrategyMsg(e instanceof Error ? e.message : String(e));
     } finally {

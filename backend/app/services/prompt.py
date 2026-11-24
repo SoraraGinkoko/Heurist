@@ -150,7 +150,8 @@ STRATEGY_EXTRACT_PROMPT = r"""你是一名考研数学教研专家，擅长从�
    **只有 general / specific 值得建策略；only_this 不要输出为策略。**
 3. 严禁编造解析里没有的步骤或结论；解析没体现的字段填 null。
 4. 一个解析里若用了多个独立方法，可提取多条策略。
-5. 只输出 JSON。
+5. 判断是否与【已有策略】中的某条是**同一种方法**：是则 `matched_strategy` 填那条策略的名字（必须与【已有策略】里完全一致），否则填 null。名称不同但本质相同（如同一换元思路）也算匹配。
+6. 只输出 JSON。
 
 ## 输出格式
 {"strategies": [{
@@ -161,12 +162,46 @@ STRATEGY_EXTRACT_PROMPT = r"""你是一名考研数学教研专家，擅长从�
   "steps": "操作步骤",
   "pitfalls": "易错点 / 不适用情形",
   "scope": "general | specific | only_this",
-  "scope_reason": "为什么判断它是通用/特定/仅本题"
+  "scope_reason": "为什么判断它是通用/特定/仅本题",
+  "matched_strategy": "已有策略名 或 null"
 }]}"""
 
 
-def build_strategy_user_prompt(content: str, analysis: str) -> str:
-    return f"""【题目】
+STRATEGY_RESYNTHESIZE_PROMPT = r"""你是一名考研数学教研专家。下面给出「一条策略的当前版本」以及「它命中的多道题目与解析」。
+
+## 任务
+综合所有案例，重新归纳这条策略，产出**更完整、更准确**的版本：
+- 识别特征：归纳所有案例的共同特征，更精炼、更有辨识度；
+- 适用条件：合并各案例的条件与边界，写全；
+- 核心做法 / 步骤：提炼共同步骤，能通用的才保留；
+- 易错点：补充各案例暴露的边界与易错点。
+
+## 要求
+1. 以多个案例的**共性**为准，不要偏向某一道题的特殊细节。
+2. 如果各案例其实不是同一种方法，`is_same` 填 false 并说明。
+3. 不要编造案例里没有的内容。
+4. 只输出 JSON。
+
+## 输出格式
+{"is_same": true, "name": "...", "recognition_features": "...", "applicability_conditions": "...", "core_strategy": "...", "steps": "...", "pitfalls": "...", "reason": "归纳依据（一句话）"}"""
+
+
+def build_resynthesize_user_prompt(strategy_lines: str, cases: str) -> str:
+    return f"""【策略当前版本】
+{strategy_lines}
+
+【命中案例】
+{cases}
+"""
+
+
+def build_strategy_user_prompt(
+    content: str, analysis: str, existing_names: list[str] | None = None
+) -> str:
+    existing = "、".join(existing_names) if existing_names else "（暂无）"
+    return f"""【已有策略】{existing}
+
+【题目】
 {content}
 
 【解析】

@@ -94,9 +94,12 @@ export const api = {
         method: "POST",
       }),
     remove: (id: number) => request<void>(`/techniques/${id}`, { method: "DELETE" }),
+    resynthesize: (id: number) =>
+      request<Technique>(`/techniques/${id}/resynthesize`, { method: "POST" }),
     extractFromProblem: (problemId: number) =>
       request<{
         created: { id: number; name: string; category: string }[];
+        merged: { id: number; name: string }[];
         skipped: { name: string; scope: string; reason: string }[];
       }>(`/techniques/extract-from-problem/${problemId}`, { method: "POST" }),
   },

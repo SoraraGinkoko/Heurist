@@ -38,6 +38,7 @@ export interface Technique {
   steps?: string | null;
   pitfalls?: string | null;
   review_status: string;
+  version?: number;
   knowledge_point_ids?: number[];
   question_type_ids?: number[];
   problem_ids?: number[];
