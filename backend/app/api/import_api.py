@@ -209,7 +209,7 @@ async def analyze(file: UploadFile = File(...), db: AsyncSession = Depends(get_d
 
     if mineru_available():
         try:
-            md = extract_markdown(str(pdf_path))
+            md = await asyncio.to_thread(extract_markdown, str(pdf_path))
             problems = await analyze_markdown(md, kp_names, qt_names)
             logger.info("upload %s: MinerU -> %d problems", upload_id, len(problems))
         except Exception as e:  # noqa: BLE001

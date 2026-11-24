@@ -210,11 +210,12 @@ async def import_pdf(
         try:
             from app.services.mineru_extract import extract_markdown
 
-            md = extract_markdown(str(tmp_path))
+            # MinerU 是同步 subprocess，必须放线程里，否则会堵死事件循环
+            md = await asyncio.to_thread(extract_markdown, str(tmp_path))
         except Exception:  # noqa: BLE001
             from app.services.pdf_extract import extract_pdf
 
-            pages = extract_pdf(str(tmp_path))
+            pages = await asyncio.to_thread(extract_pdf, str(tmp_path))
             md = "\n\n".join(str(p.get("markdown", "")) for p in pages)
     finally:
         tmp_path.unlink(missing_ok=True)
@@ -227,3 +228,74 @@ async def import_pdf(
         source_name=file.filename,
     )
     return {"id": doc.id, "title": doc.title, "chunks": n}
+
+
+async def _run_pdf_import(
+    task_id: str, tmp_path: Path, filename: str, doc_type: str
+) -> None:
+    task = _DOC_TASKS[task_id]
+    try:
+        task["progress"] = 10
+        task["stage"] = "MinerU 解析中…"
+        try:
+            from app.services.mineru_extract import extract_markdown
+
+            md = await asyncio.to_thread(extract_markdown, str(tmp_path))
+        except Exception:  # noqa: BLE001
+            logger.exception("MinerU 失败，回退文本提取")
+            from app.services.pdf_extract import extract_pdf
+
+            pages = await asyncio.to_thread(extract_pdf, str(tmp_path))
+            md = "\n\n".join(str(p.get("markdown", "")) for p in pages)
+
+        task["progress"] = 75
+        task["stage"] = "分块入库中…"
+        async with SessionLocal() as db:
+            doc, n = await import_markdown(
+                db, title=filename, markdown=md, doc_type=doc_type, source_name=filename
+            )
+        task["document_id"] = doc.id
+        task["chunks"] = n
+        task["status"] = "done"
+        task["progress"] = 100
+        task["stage"] = "完成"
+    except Exception as e:  # noqa: BLE001
+        logger.exception("PDF 导入失败")
+        task["status"] = "error"
+        task["error"] = str(e)
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+
+@router.post("/import-pdf-async")
+async def import_pdf_async(
+    file: UploadFile = File(...),
+    doc_type: str = "lecture",
+):
+    suffix = Path(file.filename or "doc.pdf").suffix or ".pdf"
+    tmp_dir = Path("tmp-documents")
+    tmp_dir.mkdir(exist_ok=True)
+    tmp_path = tmp_dir / f"{uuid.uuid4().hex}{suffix}"
+    tmp_path.write_bytes(await file.read())
+
+    task_id = uuid.uuid4().hex
+    _DOC_TASKS[task_id] = {
+        "status": "running",
+        "progress": 5,
+        "stage": "上传完成…",
+        "document_id": None,
+        "chunks": None,
+        "error": None,
+    }
+    asyncio.create_task(
+        _run_pdf_import(task_id, tmp_path, file.filename or "未命名资料", doc_type)
+    )
+    return {"task_id": task_id}
+
+
+@router.get("/import-pdf/progress/{task_id}")
+async def import_pdf_progress(task_id: str):
+    task = _DOC_TASKS.get(task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="任务不存在")
+    return task

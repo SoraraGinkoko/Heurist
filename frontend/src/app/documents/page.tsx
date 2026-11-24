@@ -112,11 +112,20 @@ export default function DocumentsPage() {
     setProblems([]);
     try {
       if (file.name.toLowerCase().endsWith(".pdf")) {
-        const r = await api.documents.importPdf(file, docType);
-        setMsg(`已入库 ${r.chunks} 块（MinerU 解析）`);
-        loadDocs();
-        loadChunks(r.id, file.name);
-        await loadProblems(r.id);
+        const start = await api.documents.importPdfAsync(file, docType);
+        track("doc-pdf", start.task_id, "PDF 解析");
+        for (;;) {
+          await new Promise((r) => setTimeout(r, 2000));
+          const data = await api.documents.importPdfProgress(start.task_id);
+          if (data.status === "done" && data.document_id != null) {
+            setMsg(`已入库 ${data.chunks} 块（MinerU 解析）`);
+            loadDocs();
+            loadChunks(data.document_id, file.name);
+            await loadProblems(data.document_id);
+            return;
+          }
+          if (data.status === "error") throw new Error(data.error ?? "解析失败");
+        }
       } else {
         const text = await file.text();
         const r = await api.documents.create({

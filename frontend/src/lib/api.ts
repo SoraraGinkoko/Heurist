@@ -231,6 +231,25 @@ export const api = {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return (await res.json()) as { id: number; chunks: number };
     },
+    importPdfAsync: async (file: File, docType: string) => {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch(
+        `${BASE}/documents/import-pdf-async?doc_type=${encodeURIComponent(docType)}`,
+        { method: "POST", body: fd },
+      );
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return (await res.json()) as { task_id: string };
+    },
+    importPdfProgress: (taskId: string) =>
+      request<{
+        status: string;
+        progress: number;
+        stage: string;
+        document_id: number | null;
+        chunks: number | null;
+        error: string | null;
+      }>(`/documents/import-pdf/progress/${taskId}`),
   },
   import: {
     commit: (data: Record<string, unknown>) =>
