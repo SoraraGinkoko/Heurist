@@ -26,6 +26,7 @@ tmp-mineru/
 .pip-cache/
 .tmp/
 *.db
+*.db.bak
 *.sqlite3
 
 # --- Env / secrets ---
