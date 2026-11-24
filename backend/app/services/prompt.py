@@ -167,31 +167,41 @@ STRATEGY_EXTRACT_PROMPT = r"""你是一名考研数学教研专家，擅长从�
 }]}"""
 
 
-STRATEGY_RESYNTHESIZE_PROMPT = r"""你是一名考研数学教研专家。下面给出「一条策略的当前版本」以及「它命中的多道题目与解析」。
+STRATEGY_RESYNTHESIZE_PROMPT = r"""你是一名考研数学教研专家。下面给出「一条策略的当前版本」以及「若干命中案例」。
+
+## 权重与稳定性（最重要）
+- 当前版本是此前 N 个案例的总结，是**高权重先验**；下面展示的案例是**低权重**新证据。
+- N 越大，当前版本越稳定，越不应改写。
+- 只有当新案例揭示了**可推广的新信息**（新的识别特征、适用条件边界、易错点）时，才做**最小必要补充**。
+- 新案例只是重复印证 → **保持原文不变**（changed 填 false）。
+- 严禁因个别案例的特殊细节改写通用描述。
 
 ## 任务
-综合所有案例，重新归纳这条策略，产出**更完整、更准确**的版本：
-- 识别特征：归纳所有案例的共同特征，更精炼、更有辨识度；
-- 适用条件：合并各案例的条件与边界，写全；
-- 核心做法 / 步骤：提炼共同步骤，能通用的才保留；
-- 易错点：补充各案例暴露的边界与易错点。
+在保持当前版本主干的前提下做**增量修正**：
+- 识别特征：只在有新的可推广特征时补充；
+- 适用条件：只在发现新的边界/反例时补充；
+- 核心做法 / 步骤：除非明显更优，否则保持；
+- 易错点：补充新暴露的易错点。
 
 ## 要求
-1. 以多个案例的**共性**为准，不要偏向某一道题的特殊细节。
-2. 如果各案例其实不是同一种方法，`is_same` 填 false 并说明。
-3. 不要编造案例里没有的内容。
+1. 以共性为准，不偏向单题细节。
+2. 若案例其实不是同一种方法，`is_same` 填 false 并说明。
+3. 不编造案例里没有的内容。
 4. 只输出 JSON。
 
 ## 输出格式
-{"is_same": true, "name": "...", "recognition_features": "...", "applicability_conditions": "...", "core_strategy": "...", "steps": "...", "pitfalls": "...", "reason": "归纳依据（一句话）"}"""
+{"is_same": true, "changed": true, "name": "...", "recognition_features": "...", "applicability_conditions": "...", "core_strategy": "...", "steps": "...", "pitfalls": "...", "reason": "本次改了什么；没改就写“无实质变化”"}"""
 
 
-def build_resynthesize_user_prompt(strategy_lines: str, cases: str) -> str:
-    return f"""【策略当前版本】
+def build_resynthesize_user_prompt(strategy_lines: str, cases: str, total_count: int) -> str:
+    stability = total_count / (total_count + 2)
+    return f"""【策略当前版本】（已有 {total_count} 个支持案例，成熟度 {stability:.2f}，权重高）
 {strategy_lines}
 
-【命中案例】
+【新案例（权重低，最多展示 6 个）】
 {cases}
+
+请以当前版本为主干做增量修正；成熟度 {stability:.2f} 越高，修改幅度应越小。
 """
 
 

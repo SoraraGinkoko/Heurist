@@ -198,23 +198,25 @@ async def resynthesize_endpoint(technique_id: int, db: AsyncSession = Depends(ge
             )
         ).all()
     )
-    result = await resynthesize(technique, problems)
+    result = await resynthesize(technique, problems, len(technique.problems))
     if not result.get("is_same", True):
         raise HTTPException(
             status_code=400, detail=f"案例并非同一方法：{result.get('reason', '')}"
         )
 
-    technique.name = result.get("name") or technique.name
-    technique.recognition_features = (
-        result.get("recognition_features") or technique.recognition_features
-    )
-    technique.applicability_conditions = (
-        result.get("applicability_conditions") or technique.applicability_conditions
-    )
-    technique.core_strategy = result.get("core_strategy") or technique.core_strategy
-    technique.steps = result.get("steps") or technique.steps
-    technique.pitfalls = result.get("pitfalls") or technique.pitfalls
-    technique.version = (technique.version or 1) + 1
-    technique.review_status = "pending_review"
+    # 只做增量修正：模型认为无实质变化时保持原样
+    if result.get("changed", True):
+        technique.name = result.get("name") or technique.name
+        technique.recognition_features = (
+            result.get("recognition_features") or technique.recognition_features
+        )
+        technique.applicability_conditions = (
+            result.get("applicability_conditions") or technique.applicability_conditions
+        )
+        technique.core_strategy = result.get("core_strategy") or technique.core_strategy
+        technique.steps = result.get("steps") or technique.steps
+        technique.pitfalls = result.get("pitfalls") or technique.pitfalls
+        technique.version = (technique.version or 1) + 1
+        technique.review_status = "pending_review"
     await db.commit()
     return _to_out(await _get(db, technique_id))

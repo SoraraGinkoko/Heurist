@@ -54,10 +54,17 @@ def _strategy_lines(t: Technique) -> str:
 易错点：{t.pitfalls or "（无）"}"""
 
 
-async def resynthesize(strategy: Technique, problems: list[Problem]) -> dict:
-    """把策略当前版本 + 所有证据案例，重新归纳成更成熟的版本。"""
+async def resynthesize(
+    strategy: Technique, problems: list[Problem], total_count: int | None = None
+) -> dict:
+    """加权增量精炼：当前版本是高权重先验，新案例低权重，只做最小必要修正。
+
+    案例数超过 6 时只取最近 6 个（成本控制）；当前版本本身已是全部案例的总结。
+    """
+    total = total_count if total_count is not None else len(problems)
+    sample = problems[-6:] if len(problems) > 6 else problems
     cases_parts: list[str] = []
-    for i, p in enumerate(problems, 1):
+    for i, p in enumerate(sample, 1):
         analysis = _analysis_text(p)
         cases_parts.append(f"### 案例{i}（题目#{p.id}）\n【题目】{p.content}\n【解析】{analysis}")
     cases = "\n\n".join(cases_parts)
@@ -66,7 +73,7 @@ async def resynthesize(strategy: Technique, problems: list[Problem]) -> dict:
         {"role": "system", "content": STRATEGY_RESYNTHESIZE_PROMPT},
         {
             "role": "user",
-            "content": build_resynthesize_user_prompt(_strategy_lines(strategy), cases),
+            "content": build_resynthesize_user_prompt(_strategy_lines(strategy), cases, total),
         },
     ]
     data = await chat_json(messages)
