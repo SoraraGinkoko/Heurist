@@ -3,9 +3,17 @@
 import katex from "katex";
 import { Fragment, useMemo } from "react";
 
+// 让 \lim_{...}、\sum_{...} 等的下标在行内也压到正下方（等价于 \limits）
+const LIMIT_OPS = "limsup|liminf|lim|sum|prod|max|min|sup|inf|bigcup|bigcap|coprod";
+const LIMIT_RE = new RegExp(`\\\\(${LIMIT_OPS})([ \\t]*_)`, "g");
+
+function withLimits(tex: string): string {
+  return tex.replace(LIMIT_RE, (_m, op: string, tail: string) => `\\${op}\\limits${tail}`);
+}
+
 function renderTex(tex: string, displayMode: boolean) {
   try {
-    return katex.renderToString(tex, { throwOnError: false, displayMode });
+    return katex.renderToString(withLimits(tex), { throwOnError: false, displayMode });
   } catch {
     return tex;
   }
