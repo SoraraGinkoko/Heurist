@@ -285,6 +285,35 @@ def build_lecture_user_prompt(heading: str | None, content: str, existing: list[
 """
 
 
+KNOWLEDGE_EXTRACT_PROMPT = r"""你是一名考研数学教研专家。下面给出讲义中的一段内容。
+
+## 任务
+从中提取「知识点内容条目」，每条包含：
+- knowledge_point：所属知识点的规范名称（如「等价无穷小」「洛必达法则」「函数的单调性」）
+- chapter：所属章节名（从【可选章节】中选最贴近的，没有就留空）
+- content_type：definition | theorem | property | formula | equivalent_form | common_form | note
+- content：内容本身（LaTeX 可保留）
+
+## 要求
+1. 只提取讲义**明确写出**的定义/定理/公式，严禁编造。
+2. 一条知识点可以有多个内容条目（例如「函数的单调性」：定义 + 判定定理 + 常用形式）。
+3. 只输出 JSON。
+
+## 输出
+{"contents": [{"knowledge_point": "...", "chapter": "...", "content_type": "definition", "content": "..."}]}"""
+
+
+def build_knowledge_user_prompt(heading: str | None, content: str, chapters: list[str]) -> str:
+    head = f"【{heading}】\n" if heading else ""
+    chap = "、".join(chapters) if chapters else "（暂无）"
+    return f"""【讲义内容】
+{head}{content}
+
+【可选章节】
+{chap}
+"""
+
+
 def build_strategy_user_prompt(
     content: str, analysis: str, existing_names: list[str] | None = None
 ) -> str:
