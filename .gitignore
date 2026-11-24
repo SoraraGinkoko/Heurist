@@ -16,6 +16,8 @@ venv/
 .modelscope-cache/
 .cache/
 tmp-mineru/
+backend/tmp*/
+tmp-mineru/
 *.egg-info/
 .pytest_cache/
 .mypy_cache/
