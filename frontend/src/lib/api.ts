@@ -160,6 +160,12 @@ export const api = {
         merged: { id: number; name: string }[];
         skipped: { name: string; scope: string; reason: string }[];
       }>(`/techniques/extract-from-problem/${problemId}`, { method: "POST" }),
+    extractFromChunk: (chunkId: number) =>
+      request<{
+        created: { id: number; name: string; level: string }[];
+        merged: { id: number; name: string; reason: string | null }[];
+        skipped: { name: string; level: string }[];
+      }>(`/techniques/extract-from-chunk/${chunkId}`, { method: "POST" }),
   },
   settings: {
     getLlm: () => request<LlmSettings>("/settings/llm"),
@@ -176,5 +182,61 @@ export const api = {
         method: "PUT",
         body: JSON.stringify(data),
       }),
+  },
+  documents: {
+    list: () =>
+      request<
+        { id: number; title: string; doc_type: string | null; source_name: string | null; created_at: string }[]
+      >("/documents"),
+    create: (data: Record<string, unknown>) =>
+      request<{ id: number; chunks: number }>("/documents", {
+        method: "POST",
+        body: JSON.stringify(data),
+      }),
+    chunks: (id: number) =>
+      request<
+        {
+          id: number;
+          parent_id: number | null;
+          heading: string | null;
+          content: string;
+          primary_type: string | null;
+          tags: string[] | null;
+          order_index: number;
+        }[]
+      >(`/documents/${id}/chunks`),
+    importPdf: async (file: File, docType: string) => {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch(`${BASE}/documents/import-pdf?doc_type=${encodeURIComponent(docType)}`, {
+        method: "POST",
+        body: fd,
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return (await res.json()) as { id: number; chunks: number };
+    },
+  },
+  knowledge: {
+    tree: () =>
+      request<
+        {
+          id: number;
+          name: string;
+          chapters: {
+            id: number;
+            name: string;
+            knowledge_points: { id: number; name: string; contents: number }[];
+          }[];
+        }[]
+      >("/knowledge/tree"),
+    contents: (kpId: number) =>
+      request<
+        { id: number; content_type: string; content: string; review_status: string; chunk_id: number | null }[]
+      >(`/knowledge/${kpId}/contents`),
+    extractFromChunk: (chunkId: number) =>
+      request<{ contents: number; new_kps: { id: number; name: string }[]; skipped: number }>(
+        `/knowledge/extract-from-chunk/${chunkId}`,
+        { method: "POST" },
+      ),
   },
 };

@@ -31,6 +31,18 @@ class TechniqueUpdate(BaseModel):
     question_type_ids: list[int] | None = None
 
 
+class EvidenceOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    evidence_type: str
+    question_id: int | None
+    chunk_id: int | None
+    weight: float
+    evidence_role: str
+    review_status: str
+
+
 class TechniqueOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -50,3 +62,4 @@ class TechniqueOut(BaseModel):
     knowledge_point_ids: list[int] = Field(default_factory=list)
     question_type_ids: list[int] = Field(default_factory=list)
     problem_ids: list[int] = Field(default_factory=list)
+    evidence: list[EvidenceOut] = Field(default_factory=list)

@@ -11,7 +11,12 @@ from sqlalchemy.orm import selectinload
 from app.db import SessionLocal, get_db
 from app.models import DocumentChunk, KnowledgePoint, Problem, QuestionType, Technique
 from app.models.technique import REVIEW_STATUSES
-from app.schemas.technique import TechniqueCreate, TechniqueOut, TechniqueUpdate
+from app.schemas.technique import (
+    EvidenceOut,
+    TechniqueCreate,
+    TechniqueOut,
+    TechniqueUpdate,
+)
 from app.services import problems as problem_service
 from app.services.app_settings import get_all as get_app_settings
 from app.services.lecture_extract import apply_lecture_strategies
@@ -32,6 +37,7 @@ _LOAD = (
     selectinload(Technique.knowledge_points),
     selectinload(Technique.question_types),
     selectinload(Technique.problems),
+    selectinload(Technique.evidences),
 )
 
 
@@ -53,6 +59,7 @@ def _to_out(t: Technique) -> TechniqueOut:
         knowledge_point_ids=[k.id for k in t.knowledge_points],
         question_type_ids=[q.id for q in t.question_types],
         problem_ids=[p.id for p in t.problems],
+        evidence=[EvidenceOut.model_validate(e) for e in t.evidences],
     )
 
 

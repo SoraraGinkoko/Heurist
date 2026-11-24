@@ -1,4 +1,7 @@
-from fastapi import APIRouter, Depends, HTTPException
+import uuid
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -80,3 +83,39 @@ async def delete_document(document_id: int, db: AsyncSession = Depends(get_db)):
         raise HTTPException(status_code=404, detail="文档不存在")
     await db.delete(doc)
     await db.commit()
+
+
+@router.post("/import-pdf")
+async def import_pdf(
+    file: UploadFile = File(...),
+    doc_type: str = "lecture",
+    db: AsyncSession = Depends(get_db),
+):
+    """上传 PDF → MinerU 提取 markdown → 分块入库。"""
+    suffix = Path(file.filename or "doc.pdf").suffix or ".pdf"
+    tmp_dir = Path("tmp-documents")
+    tmp_dir.mkdir(exist_ok=True)
+    tmp_path = tmp_dir / f"{uuid.uuid4().hex}{suffix}"
+    tmp_path.write_bytes(await file.read())
+
+    try:
+        try:
+            from app.services.mineru_extract import extract_markdown
+
+            md = extract_markdown(str(tmp_path))
+        except Exception:  # noqa: BLE001
+            from app.services.pdf_extract import extract_pdf
+
+            pages = extract_pdf(str(tmp_path))
+            md = "\n\n".join(str(p.get("markdown", "")) for p in pages)
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+    doc, n = await import_markdown(
+        db,
+        title=file.filename or "未命名资料",
+        markdown=md,
+        doc_type=doc_type,
+        source_name=file.filename,
+    )
+    return {"id": doc.id, "title": doc.title, "chunks": n}

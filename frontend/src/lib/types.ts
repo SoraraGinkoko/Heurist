@@ -28,10 +28,21 @@ export interface QuestionType {
   children?: QuestionType[];
 }
 
+export interface Evidence {
+  id: number;
+  evidence_type: string;
+  question_id: number | null;
+  chunk_id: number | null;
+  weight: number;
+  evidence_role: string;
+  review_status: string;
+}
+
 export interface Technique {
   id: number;
   name: string;
   category?: string | null;
+  level?: string;
   recognition_features?: string | null;
   applicability_conditions?: string | null;
   core_strategy?: string | null;
@@ -42,6 +53,7 @@ export interface Technique {
   knowledge_point_ids?: number[];
   question_type_ids?: number[];
   problem_ids?: number[];
+  evidence?: Evidence[];
   created_at?: string;
   updated_at?: string;
 }
