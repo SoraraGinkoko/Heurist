@@ -2,6 +2,7 @@
 import asyncio
 import logging
 import os
+import re
 import uuid
 from pathlib import Path
 
@@ -233,6 +234,16 @@ async def analyze(file: UploadFile = File(...), db: AsyncSession = Depends(get_d
     }
 
 
+_NOISE_CONTENT_RE = re.compile(r"^[\s\d\.．、（）()分\-—_]*$")
+
+
+def _is_valid_content(content: str) -> bool:
+    c = (content or "").strip()
+    if len(c) < 6:
+        return False
+    return not _NOISE_CONTENT_RE.match(c)
+
+
 @router.post("/commit")
 async def commit(req: ImportCommitRequest, db: AsyncSession = Depends(get_db)):
     kp_map = {k.name: k.id for k in (await db.scalars(select(KnowledgePoint))).all()}
@@ -241,6 +252,9 @@ async def commit(req: ImportCommitRequest, db: AsyncSession = Depends(get_db)):
     created = 0
     skipped = 0
     for item in req.problems:
+        if not _is_valid_content(item.content):
+            skipped += 1
+            continue
         try:
             data = ProblemCreate(
                 content=item.content,

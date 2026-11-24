@@ -132,6 +132,21 @@ _QUESTION_SPLIT_RE = re.compile(
 )
 _QUESTION_KEEP_RE = re.compile(r"^(?:(?:\*\*\s*|##\s*)?\d|[一二三四五六七八九十]、)")
 
+# 高置信度噪声行：纯页码、纯分值、页眉里的 URL
+_NOISE_LINE_RE = re.compile(
+    r"(?m)^[ \t]*(?:"
+    r"第\s*\d+\s*页"
+    r"|\d{1,4}"
+    r"|[（(]?\s*\d+\s*分\s*[）)]?"
+    r"|.*https?://\S+.*"
+    r")[ \t]*$"
+)
+
+
+def clean_markdown(md: str) -> str:
+    """预清洗：删除纯页码、纯分值、含 URL 的页眉行（只处理高置信度噪声）。"""
+    return _NOISE_LINE_RE.sub("", md)
+
 
 def split_markdown_questions(md: str) -> list[str]:
     """按题号切分 MinerU Markdown，返回每题（题干+解答）的文本块。"""
@@ -153,6 +168,7 @@ async def analyze_markdown(
     from app.services.llm import chat_json
     from app.services.prompt import SYSTEM_PROMPT_CLEAN, build_clean_user_prompt
 
+    md = clean_markdown(md)
     questions = split_markdown_questions(md)
     total = (len(questions) + batch_size - 1) // batch_size if questions else 0
     logger.info("markdown 切分出 %d 道题，%d 批", len(questions), total)
