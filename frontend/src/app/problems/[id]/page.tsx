@@ -36,6 +36,15 @@ export default function ProblemDetailPage() {
       .catch((e) => setError(e.message));
   }, [id]);
 
+  useEffect(() => {
+    api.solve
+      .latest(id)
+      .then((r) => {
+        if (r) setSolveResult(r);
+      })
+      .catch(() => {});
+  }, [id]);
+
   const handleDelete = async () => {
     if (!confirm("确定删除这道题？此操作不可恢复。")) return;
     try {
