@@ -160,6 +160,7 @@ async def analyze_markdown(
     qt_names: list[str],
     batch_size: int = 5,
     progress_cb=None,
+    chapter_names: list[str] | None = None,
 ) -> list[dict]:
     """把 MinerU 的干净 Markdown 切成题目块，分批交给模型做结构化 + 打标签。
 
@@ -180,7 +181,7 @@ async def analyze_markdown(
         chunk = "\n\n".join(batch)
         messages = [
             {"role": "system", "content": SYSTEM_PROMPT_CLEAN},
-            {"role": "user", "content": build_clean_user_prompt(chunk, kp_names, qt_names)},
+            {"role": "user", "content": build_clean_user_prompt(chunk, kp_names, qt_names, chapter_names)},
         ]
         try:
             data = await chat_json(messages)

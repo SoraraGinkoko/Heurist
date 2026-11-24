@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
-from app.models import KnowledgePoint, QuestionType
+from app.models import Chapter, KnowledgePoint, QuestionType
 from app.schemas.import_ import ImportCommitRequest
 from app.schemas.problem import ProblemCreate, SolutionIn
 from app.services.import_pipeline import analyze_markdown, analyze_pdf, flatten
@@ -26,10 +26,11 @@ UPLOAD_DIR = Path(__file__).resolve().parents[2] / "data" / "uploads"
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 
-async def _tag_names(db: AsyncSession) -> tuple[list[str], list[str]]:
+async def _tag_names(db: AsyncSession) -> tuple[list[str], list[str], list[str]]:
     kps = (await db.scalars(select(KnowledgePoint.name))).all()
     qts = (await db.scalars(select(QuestionType.name))).all()
-    return list(kps), list(qts)
+    chapters = (await db.scalars(select(Chapter.name))).all()
+    return list(kps), list(qts), list(chapters)
 
 
 def _norm(content: str) -> str:
@@ -110,7 +111,7 @@ async def _run_analyze_task(
                     pct = 35 + int(60 * (done / max(1, total)))
                     set_progress(min(95, pct), f"DeepSeek 结构化 {done}/{total} 批（共 {qn} 题）")
 
-                problems = await analyze_markdown(md, kp_names, qt_names, progress_cb=on_batch)
+                problems = await analyze_markdown(md, kp_names, qt_names, progress_cb=on_batch, chapter_names=chapter_names)
             except Exception as exc:  # noqa: BLE001
                 logger.exception("MinerU 解析失败，回退到文本提取")
                 errors.append({"page": 0, "error": f"MinerU 失败：{exc}"})
@@ -151,7 +152,7 @@ async def analyze_async(file: UploadFile = File(...), db: AsyncSession = Depends
     doc = pymupdf.open(pdf_path)
     await asyncio.to_thread(_render_pages, doc, upload_dir)
 
-    kp_names, qt_names = await _tag_names(db)
+    kp_names, qt_names, chapter_names = await _tag_names(db)
     task_id = uuid.uuid4().hex
     _tasks[task_id] = {
         "status": "running",
@@ -204,13 +205,13 @@ async def analyze(file: UploadFile = File(...), db: AsyncSession = Depends(get_d
         pix.save(str(upload_dir / f"p{i + 1:03d}.png"))
     logger.info("upload %s: %d pages rendered", upload_id, doc.page_count)
 
-    kp_names, qt_names = await _tag_names(db)
+    kp_names, qt_names, chapter_names = await _tag_names(db)
     errors: list[dict] = []
 
     if mineru_available():
         try:
             md = await asyncio.to_thread(extract_markdown, str(pdf_path))
-            problems = await analyze_markdown(md, kp_names, qt_names)
+            problems = await analyze_markdown(md, kp_names, qt_names, chapter_names=chapter_names)
             logger.info("upload %s: MinerU -> %d problems", upload_id, len(problems))
         except Exception as e:  # noqa: BLE001
             logger.exception("MinerU 解析失败，回退到文本提取")
@@ -248,6 +249,7 @@ def _is_valid_content(content: str) -> bool:
 async def commit(req: ImportCommitRequest, db: AsyncSession = Depends(get_db)):
     kp_map = {k.name: k.id for k in (await db.scalars(select(KnowledgePoint))).all()}
     qt_map = {t.name: t.id for t in (await db.scalars(select(QuestionType))).all()}
+    chapter_map = {c.name: c for c in (await db.scalars(select(Chapter))).all()}
 
     created = 0
     skipped = 0
@@ -267,6 +269,16 @@ async def commit(req: ImportCommitRequest, db: AsyncSession = Depends(get_db)):
                 page_number=item.source_page,
                 review_status="pending",
                 solution_source="source",
+                subject_id=(
+                    chapter_map[item.chapter].subject_id
+                    if item.chapter and item.chapter in chapter_map
+                    else None
+                ),
+                chapter_id=(
+                    chapter_map[item.chapter].id
+                    if item.chapter and item.chapter in chapter_map
+                    else None
+                ),
                 knowledge_point_ids=[kp_map[n] for n in item.knowledge_points if n in kp_map],
                 question_type_ids=[qt_map[n] for n in item.question_types if n in qt_map],
                 solutions=[

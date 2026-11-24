@@ -141,27 +141,6 @@ export default function ProblemsPage() {
     }
   };
 
-  const classifyAll = async () => {
-    setBatchMsg(null);
-    try {
-      const start = await api.problems.classifyChapters();
-      for (;;) {
-        await new Promise((r) => setTimeout(r, 2000));
-        const data = await api.problems.classifyProgress(start.task_id);
-        if (data.status === "done") {
-          setBatchMsg(
-            `章节补全：更新 ${data.result?.updated ?? 0} / ${data.result?.total ?? 0} 题`,
-          );
-          load();
-          return;
-        }
-        if (data.status === "error") throw new Error(data.error ?? "分类失败");
-      }
-    } catch (e) {
-      setBatchMsg(e instanceof Error ? e.message : String(e));
-    }
-  };
-
   const subjectName = (id: number | null) => subjects.find((s) => s.id === id)?.name ?? "—";
   const chapterName = (id: number | null) => chapters.find((c) => c.id === id)?.name ?? "—";
 
@@ -178,12 +157,6 @@ export default function ProblemsPage() {
             onClick={() => setShowDedupe(true)}
           >
             去重扫描
-          </button>
-          <button
-            className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
-            onClick={classifyAll}
-          >
-            补全章节
           </button>
           <Link href="/problems/new" className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">
             + 新建题目

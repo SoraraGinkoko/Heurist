@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import SessionLocal, get_db
-from app.models import Document, DocumentChunk, KnowledgePoint, QuestionType
+from app.models import Chapter, Document, DocumentChunk, KnowledgePoint, QuestionType
 from app.services.documents import import_markdown
 
 logger = logging.getLogger("documents")
@@ -119,7 +119,8 @@ async def extract_problems(document_id: int, db: AsyncSession = Depends(get_db))
     md = "\n\n".join(c.content for c in problem_chunks if c.content.strip())
     kps = list((await db.scalars(select(KnowledgePoint.name))).all())
     qts = list((await db.scalars(select(QuestionType.name))).all())
-    problems = await analyze_markdown(md, kps, qts, batch_size=5)
+    chap_names = list((await db.scalars(select(Chapter.name))).all())
+    problems = await analyze_markdown(md, kps, qts, batch_size=5, chapter_names=chap_names)
     return {"problems": problems, "count": len(problems)}
 
 
@@ -150,12 +151,15 @@ async def _run_extract_problems(document_id: int, task_id: str) -> None:
             md = "\n\n".join(c.content for c in problem_chunks if c.content.strip())
             kps = list((await db.scalars(select(KnowledgePoint.name))).all())
             qts = list((await db.scalars(select(QuestionType.name))).all())
+            chap_names = list((await db.scalars(select(Chapter.name))).all())
 
         def cb(done: int, total: int, questions: int) -> None:
             task["progress"] = int(100 * done / max(1, total))
             task["stage"] = f"结构化 {done}/{total} 批（共 {questions} 题）"
 
-        problems = await analyze_markdown(md, kps, qts, batch_size=5, progress_cb=cb)
+        problems = await analyze_markdown(
+            md, kps, qts, batch_size=5, progress_cb=cb, chapter_names=chap_names
+        )
         task["problems"] = problems
         task["status"] = "done"
         task["progress"] = 100

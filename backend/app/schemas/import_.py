@@ -15,6 +15,7 @@ class ImportProblem(BaseModel):
     difficulty: int = 3
     knowledge_points: list[str] = Field(default_factory=list)
     question_types: list[str] = Field(default_factory=list)
+    chapter: str | None = None
     source_page: int | None = None
     confidence: float | None = None
     notes: str | None = None

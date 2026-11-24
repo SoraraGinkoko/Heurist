@@ -82,7 +82,8 @@ SYSTEM_PROMPT_CLEAN = r"""你是一名资深的考研数学教研助手，负责
 5. **答案/解析**：原文没有的填 `null`，**严禁编造**。
 6. **难度**：1–5 的整数（考研难度）。
 7. **知识点/题型**：只能从下方给出的候选列表中选择，不得自造；无法判断时留空数组。
-8. **输出**：只输出一个 JSON 对象，不要任何解释或 markdown 代码块标记。
+8. **章节**：从【可选章节】里选最贴近的一个写进 `chapter`（必须一字不差）；都不像填 null。
+9. **输出**：只输出一个 JSON 对象，不要任何解释或 markdown 代码块标记。
 
 ## 输出 JSON 结构
 {
@@ -97,6 +98,7 @@ SYSTEM_PROMPT_CLEAN = r"""你是一名资深的考研数学教研助手，负责
       "difficulty": 3,
       "knowledge_points": ["只能从候选知识点选"],
       "question_types": ["只能从候选题型选"],
+      "chapter": "章节名（从可选章节选）或 null",
       "source_page": null,
       "confidence": 0.9,
       "notes": ""
@@ -125,11 +127,14 @@ def build_clean_user_prompt(
     chunk: str,
     kp_names: list[str],
     qt_names: list[str],
+    chapters: list[str] | None = None,
 ) -> str:
     kp = "、".join(kp_names) if kp_names else "（无候选）"
     qt = "、".join(qt_names) if qt_names else "（无候选）"
+    chap = "、".join(chapters) if chapters else "（无候选）"
     return f"""【候选知识点】{kp}
 【候选题型】{qt}
+【可选章节】{chap}
 
 【待整理文本】
 {chunk}
