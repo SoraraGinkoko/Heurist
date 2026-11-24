@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import type { Chapter, KnowledgePoint, Problem, QuestionType, Subject } from "@/lib/types";
 import { RichMath } from "@/components/Latex";
+import { useTasks } from "@/components/TaskProvider";
 
 const REVIEW_LABELS: Record<string, string> = {
   draft: "草稿",
@@ -13,6 +14,7 @@ const REVIEW_LABELS: Record<string, string> = {
 };
 
 export default function ProblemsPage() {
+  const { track } = useTasks();
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [knowledgePoints, setKnowledgePoints] = useState<KnowledgePoint[]>([]);
@@ -96,6 +98,7 @@ export default function ProblemsPage() {
     setBatchStage("准备中…");
     try {
       const start = await api.techniques.extractBatch(ids);
+      track("strategy", start.task_id, "策略提取");
       for (;;) {
         await new Promise((r) => setTimeout(r, 2000));
         const data = await api.techniques.batchProgress(start.task_id);

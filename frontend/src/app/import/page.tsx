@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { RichMath } from "@/components/Latex";
+import { useTasks } from "@/components/TaskProvider";
 
 const API = process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:8000/api";
 const STATIC = "http://localhost:8000/static";
@@ -29,6 +30,7 @@ interface ImpProblem {
 type Status = "idle" | "analyzing" | "review" | "committing" | "done";
 
 export default function ImportPage() {
+  const { track } = useTasks();
   const [file, setFile] = useState<File | null>(null);
   const [status, setStatus] = useState<Status>("idle");
   const [problems, setProblems] = useState<ImpProblem[]>([]);
@@ -69,6 +71,7 @@ export default function ImportPage() {
       setPageCount(start.pages ?? 0);
 
       const taskId = start.task_id as string;
+      track("import", taskId, "PDF 解析");
       for (;;) {
         await new Promise((r) => setTimeout(r, 1500));
         const pr = await fetch(`${API}/import/progress/${taskId}`);
@@ -130,6 +133,7 @@ export default function ImportPage() {
         throw new Error(body.detail ?? res.statusText);
       }
       const start = await res.json();
+      track("strategy", start.task_id, "策略提取");
       for (;;) {
         await new Promise((r) => setTimeout(r, 2000));
         const pr = await fetch(`${API}/techniques/extract-batch/progress/${start.task_id}`);
