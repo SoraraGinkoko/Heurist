@@ -384,21 +384,33 @@ def build_strategy_user_prompt(
 """
 
 
-SOLVE_PROMPT = r"""你是一名考研数学解题助教。下面给出题目，以及从策略库检索到的【候选策略】。
+SOLVE_PARSE_PROMPT = r"""你是一名考研数学教研员。请把下面题目的**数学表达式**用更明确的括号重写一遍（LaTeX）。
+
+重点判断：
+- 指数、对数、三角/反三角函数符号的**作用范围**（如 `\ln\left[X\right]^{n}` 是 $\ln(X^{n})$ 还是 $(\ln X)^{n}$）；
+- 分式、根号、括号的层级。
+
+只输出 JSON。
+{"parsed": "重写后的题目（保留题面文字，表达式用明确括号）", "note": "作用范围说明"}"""
+
+
+def build_solve_parse_user_prompt(content: str) -> str:
+    return f"【题目】\n{content}"
+
+
+SOLVE_PROMPT = r"""你是一名考研数学解题助教。下面给出题目（已用明确括号重写），以及从策略库检索到的【候选策略】。
 
 ## 要求
-1. **先复述表达式（parsed）**：用更明确的括号把题目原样重写一遍（LaTeX），重点判断**指数、对数、函数符号的作用范围**。
-   例如 `\ln\left[X\right]^n`：先确定指数作用范围，明确写成 `\ln\left(X^{n}\right)`（对 $X^n$ 取对数）或 `\left(\ln X\right)^n`（对 $\ln X$ 取 $n$ 次方），再开始解。
-2. 说明识别到的题目类型与关键特征（identified）。
-3. 若【候选策略】中有适合的，**优先按它解**，并在 used_techniques 里填策略 id。
-4. 若没有合适的策略，可自由解答，但 no_strategy 填 true。
-5. 分步解答（steps），公式用 LaTeX；最终答案放 answer。
-6. **自检（check）**：用代入特殊值 / 边界 / 求导验证答案；验证不了就写"无法自检"。
-7. 不编造；不确定的地方要明确标出。
-8. 只输出 JSON。
+1. 先用一两句话说明识别到的题目类型与关键特征（identified）。
+2. 若【候选策略】中有适合的，**优先按它解**，并在 used_techniques 里填策略 id。
+3. 若没有合适的策略，可自由解答，但 no_strategy 填 true。
+4. 分步解答（steps），公式用 LaTeX；最终答案放 answer。
+5. **自检（check）**：用代入特殊值 / 边界 / 求导验证答案；验证不了就写"无法自检"。
+6. 不编造；不确定的地方要明确标出。
+7. 只输出 JSON。
 
 ## 输出
-{"parsed": "复述后的表达式（LaTeX）", "identified": "...", "used_techniques": [1, 2], "no_strategy": false, "steps": "...", "answer": "...", "check": "...", "confidence": 0.0}"""
+{"identified": "...", "used_techniques": [1, 2], "no_strategy": false, "steps": "...", "answer": "...", "check": "...", "confidence": 0.0}"""
 
 
 def build_solve_user_prompt(content: str, strategies: list[dict]) -> str:

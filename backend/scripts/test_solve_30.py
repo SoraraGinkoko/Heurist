@@ -15,7 +15,12 @@ from app.db import SessionLocal  # noqa: E402
 from app.models import Problem  # noqa: E402
 from app.services.llm import chat_json  # noqa: E402
 from app.services.prompt import SOLVE_PROMPT, build_solve_user_prompt  # noqa: E402
-from app.services.solve import _brief, retrieve_strategies  # noqa: E402
+from app.services.solve import (  # noqa: E402
+    _brief,
+    normalize_exponent_scope,
+    parse_expression,
+    retrieve_strategies,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 IDS = list(range(104, 134))  # 30 道
@@ -34,12 +39,17 @@ JUDGE_PROMPT = r"""你是一名考研数学教研员。下面给出一道题的�
 async def solve_one(db, problem: Problem) -> dict:
     strategies = await retrieve_strategies(db, problem)
     briefs = [_brief(t) for t in strategies]
+    parsed = await parse_expression(problem.content)
+    parsed_text = (parsed.get("parsed") or "").strip() or problem.content
+    parsed_text = normalize_exponent_scope(parsed_text)
     messages = [
         {"role": "system", "content": SOLVE_PROMPT},
-        {"role": "user", "content": build_solve_user_prompt(problem.content, briefs)},
+        {"role": "user", "content": build_solve_user_prompt(parsed_text, briefs)},
     ]
     data = await chat_json(messages, purpose="test")
-    return data if isinstance(data, dict) else {}
+    data = data if isinstance(data, dict) else {}
+    data["parsed"] = parsed.get("parsed")
+    return data
 
 
 async def judge_one(problem: Problem, ai: dict) -> dict:
@@ -89,6 +99,7 @@ async def main() -> None:
                     "standard_answer": full.answer,
                     "standard_analysis": full.analysis,
                     "ai_identified": ai.get("identified"),
+                    "ai_parsed": ai.get("parsed"),
                     "ai_used_techniques": ai.get("used_techniques"),
                     "ai_no_strategy": ai.get("no_strategy"),
                     "ai_steps": ai.get("steps"),
