@@ -136,15 +136,22 @@ async def analyze_markdown(
     kp_names: list[str],
     qt_names: list[str],
     batch_size: int = 5,
+    progress_cb=None,
 ) -> list[dict]:
-    """把 MinerU 的干净 Markdown 切成题目块，分批交给模型做结构化 + 打标签。"""
+    """把 MinerU 的干净 Markdown 切成题目块，分批交给模型做结构化 + 打标签。
+
+    progress_cb(done_batches, total_batches, total_questions) 在每批完成后回调。
+    """
     from app.services.llm import chat_json
     from app.services.prompt import SYSTEM_PROMPT_CLEAN, build_clean_user_prompt
 
     questions = split_markdown_questions(md)
-    logger.info("markdown 切分出 %d 道题", len(questions))
+    total = (len(questions) + batch_size - 1) // batch_size if questions else 0
+    logger.info("markdown 切分出 %d 道题，%d 批", len(questions), total)
+    if progress_cb:
+        progress_cb(0, total, len(questions))
     problems: list[dict] = []
-    for i in range(0, len(questions), batch_size):
+    for bi, i in enumerate(range(0, len(questions), batch_size)):
         batch = questions[i : i + batch_size]
         chunk = "\n\n".join(batch)
         messages = [
@@ -158,4 +165,6 @@ async def analyze_markdown(
             logger.info("batch %d-%d -> %d problems", i, i + len(batch), len(got))
         except Exception:  # noqa: BLE001
             logger.exception("batch %d 解析失败", i)
+        if progress_cb:
+            progress_cb(bi + 1, total, len(questions))
     return problems

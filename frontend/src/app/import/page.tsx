@@ -38,6 +38,8 @@ export default function ImportPage() {
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<number | null>(null);
   const [pageErrors, setPageErrors] = useState<{ page: number; error: string }[]>([]);
+  const [progress, setProgress] = useState(0);
+  const [stage, setStage] = useState("");
 
   const analyze = async () => {
     if (!file) return;
@@ -46,21 +48,37 @@ export default function ImportPage() {
     setCreated(null);
     setPageErrors([]);
     setProblems([]);
+    setProgress(0);
+    setStage("上传中…");
     try {
       const fd = new FormData();
       fd.append("file", file);
-      const res = await fetch(`${API}/import/analyze`, { method: "POST", body: fd });
+      const res = await fetch(`${API}/import/analyze-async`, { method: "POST", body: fd });
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as { detail?: string };
         throw new Error(body.detail ?? res.statusText);
       }
-      const data = await res.json();
-      setProblems(data.problems ?? []);
-      setUploadId(data.upload_id ?? null);
-      setPageCount(data.pages ?? 0);
-      setPageErrors(data.errors ?? []);
-      setActivePage(data.problems?.[0]?.source_page ?? 1);
-      setStatus("review");
+      const start = await res.json();
+      setUploadId(start.upload_id ?? null);
+      setPageCount(start.pages ?? 0);
+
+      const taskId = start.task_id as string;
+      for (;;) {
+        await new Promise((r) => setTimeout(r, 1500));
+        const pr = await fetch(`${API}/import/progress/${taskId}`);
+        if (!pr.ok) throw new Error(`进度查询失败 ${pr.status}`);
+        const data = await pr.json();
+        setProgress(data.progress ?? 0);
+        setStage(data.stage ?? "");
+        if (data.status === "done") {
+          setProblems(data.problems ?? []);
+          setPageErrors(data.errors ?? []);
+          setActivePage(data.problems?.[0]?.source_page ?? 1);
+          setStatus("review");
+          return;
+        }
+        if (data.status === "error") throw new Error(data.error ?? "解析失败");
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setStatus("idle");
@@ -128,6 +146,20 @@ export default function ImportPage() {
           </button>
           {file && <span className="text-sm text-gray-500">{file.name}</span>}
         </div>
+        {status === "analyzing" && (
+          <div className="mt-3">
+            <div className="mb-1 flex items-center justify-between text-xs text-gray-500">
+              <span>{stage || "解析中…"}</span>
+              <span>{progress}%</span>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-gray-200">
+              <div
+                className="h-full rounded-full bg-blue-600 transition-all duration-500"
+                style={{ width: `${Math.max(0, Math.min(100, progress))}%` }}
+              />
+            </div>
+          </div>
+        )}
         {error && <p className="mt-3 rounded bg-red-50 p-2 text-sm text-red-600">{error}</p>}
         {pageErrors.length > 0 && (
           <p className="mt-2 text-sm text-yellow-700">

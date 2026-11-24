@@ -1,4 +1,5 @@
 """PDF 导入 API：analyze（解析 + 页面截图） + commit（入库）。"""
+import asyncio
 import logging
 import os
 import uuid
@@ -69,6 +70,119 @@ def _dedupe(problems: list[dict]) -> list[dict]:
     for k in kept:
         k.pop("_norm", None)
     return kept
+
+
+# ============ 异步任务（进度条） ============
+
+_tasks: dict[str, dict] = {}
+
+
+def _render_pages(doc, upload_dir: Path) -> None:
+    for i in range(doc.page_count):
+        pix = doc[i].get_pixmap(dpi=150)
+        pix.save(str(upload_dir / f"p{i + 1:03d}.png"))
+
+
+async def _run_analyze_task(
+    task_id: str,
+    pdf_path: Path,
+    kp_names: list[str],
+    qt_names: list[str],
+) -> None:
+    task = _tasks[task_id]
+
+    def set_progress(progress: int, stage: str) -> None:
+        task["progress"] = progress
+        task["stage"] = stage
+
+    try:
+        problems: list[dict] = []
+        errors: list[dict] = []
+        set_progress(5, "MinerU 解析中…")
+
+        if mineru_available():
+            try:
+                md = await asyncio.to_thread(extract_markdown, str(pdf_path))
+                set_progress(35, "MinerU 完成，正在切分题目…")
+
+                def on_batch(done: int, total: int, qn: int) -> None:
+                    pct = 35 + int(60 * (done / max(1, total)))
+                    set_progress(min(95, pct), f"DeepSeek 结构化 {done}/{total} 批（共 {qn} 题）")
+
+                problems = await analyze_markdown(md, kp_names, qt_names, progress_cb=on_batch)
+            except Exception as exc:  # noqa: BLE001
+                logger.exception("MinerU 解析失败，回退到文本提取")
+                errors.append({"page": 0, "error": f"MinerU 失败：{exc}"})
+                set_progress(40, "回退到文本提取…")
+                result = await analyze_pdf(str(pdf_path), kp_names, qt_names)
+                problems = flatten(result)
+                errors += [{"page": r["page"], "error": r["error"]} for r in result["results"] if r.get("error")]
+        else:
+            result = await analyze_pdf(str(pdf_path), kp_names, qt_names)
+            problems = flatten(result)
+            errors += [{"page": r["page"], "error": r["error"]} for r in result["results"] if r.get("error")]
+
+        set_progress(97, "去重整理…")
+        problems = _dedupe(problems)
+        task["problems"] = problems
+        task["errors"] = errors
+        task["status"] = "done"
+        task["progress"] = 100
+        task["stage"] = "完成"
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("导入任务失败")
+        task["status"] = "error"
+        task["error"] = str(exc)
+        task["stage"] = "失败"
+
+
+@router.post("/analyze-async")
+async def analyze_async(file: UploadFile = File(...), db: AsyncSession = Depends(get_db)):
+    if not file.filename or not file.filename.lower().endswith(".pdf"):
+        raise HTTPException(status_code=400, detail="请上传 PDF 文件")
+
+    upload_id = uuid.uuid4().hex
+    upload_dir = UPLOAD_DIR / upload_id
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    pdf_path = upload_dir / "original.pdf"
+    pdf_path.write_bytes(await file.read())
+
+    doc = pymupdf.open(pdf_path)
+    await asyncio.to_thread(_render_pages, doc, upload_dir)
+
+    kp_names, qt_names = await _tag_names(db)
+    task_id = uuid.uuid4().hex
+    _tasks[task_id] = {
+        "status": "running",
+        "progress": 0,
+        "stage": "排队中",
+        "problems": None,
+        "errors": [],
+        "error": None,
+    }
+    asyncio.create_task(_run_analyze_task(task_id, pdf_path, kp_names, qt_names))
+
+    return {
+        "task_id": task_id,
+        "upload_id": upload_id,
+        "pages": doc.page_count,
+        "pdf_file": os.path.basename(file.filename),
+    }
+
+
+@router.get("/progress/{task_id}")
+async def progress(task_id: str):
+    task = _tasks.get(task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="任务不存在")
+    return {
+        "status": task["status"],
+        "progress": task["progress"],
+        "stage": task["stage"],
+        "problems": task.get("problems"),
+        "errors": task.get("errors", []),
+        "error": task.get("error"),
+    }
 
 
 @router.post("/analyze")
