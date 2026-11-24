@@ -261,6 +261,19 @@ export default function DocumentsPage() {
         </section>
       )}
 
+      {docId && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button
+            className="rounded-md bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-700 disabled:opacity-50"
+            disabled={loadingProblems}
+            onClick={() => loadProblems(docId)}
+          >
+            {loadingProblems ? "结构化中…" : "提取题目（结构化）"}
+          </button>
+          <span className="text-xs text-gray-400">把该文档的题目块结构化到上方审核区</span>
+        </div>
+      )}
+
       <div className="mt-4 flex gap-4">
         <div className="w-56 shrink-0 space-y-1">
           <div className="text-xs font-medium text-gray-400">文档</div>
