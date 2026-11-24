@@ -39,6 +39,7 @@ class ProblemBase(BaseModel):
     review_status: str = "draft"
     is_favorite: bool = False
     note: str | None = None
+    solution_source: str | None = None  # source | human | ai
 
 
 class ProblemCreate(ProblemBase):
@@ -61,6 +62,7 @@ class ProblemUpdate(BaseModel):
     review_status: str | None = None
     is_favorite: bool | None = None
     note: str | None = None
+    solution_source: str | None = None
     knowledge_point_ids: list[int] | None = None
     question_type_ids: list[int] | None = None
     technique_ids: list[int] | None = None
@@ -85,6 +87,7 @@ class ProblemOut(BaseModel):
     note: str | None
     strategy_analyzed: bool = False
     strategy_analyzed_at: datetime | None = None
+    solution_source: str | None = None
     created_at: datetime
     updated_at: datetime
     solutions: list[SolutionOut] = Field(default_factory=list)
@@ -101,6 +104,16 @@ class ProblemOut(BaseModel):
     @property
     def has_analysis(self) -> bool:
         return bool((self.analysis and self.analysis.strip()) or self.solutions)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def strategy_eligible(self) -> bool:
+        """是否可作为策略分析材料：有答案 + 有解析 + 答案不是 AI 生成。"""
+        return bool(
+            self.has_answer
+            and self.has_analysis
+            and (self.solution_source or "") != "ai"
+        )
 
 
 class ProblemListOut(BaseModel):

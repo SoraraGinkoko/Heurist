@@ -56,6 +56,18 @@ async def extract_and_apply(
 
     不 commit，由调用方决定提交时机；新建的策略会追加到 existing 供后续匹配。
     """
+    # 信任边界：只有「有答案 + 有解析 + 答案非 AI 生成」才允许作为策略材料
+    if not (problem.answer and problem.answer.strip()):
+        return {"created": [], "merged": [], "skipped": [{"reason": "无答案，不能作为策略材料"}]}
+    if (problem.solution_source or "") == "ai":
+        return {
+            "created": [],
+            "merged": [],
+            "skipped": [{"reason": "答案由本系统生成，不能作为策略材料"}],
+        }
+    if not _analysis_text(problem).strip():
+        return {"created": [], "merged": [], "skipped": [{"reason": "无解析，无法分析"}]}
+
     by_name = {t.name: t for t in existing}
     candidates = await extract_from_problem(problem, [t.name for t in existing])
 

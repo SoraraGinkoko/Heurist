@@ -82,6 +82,8 @@ export interface Problem {
   strategy_analyzed_at?: string | null;
   has_answer?: boolean;
   has_analysis?: boolean;
+  solution_source?: string | null;
+  strategy_eligible?: boolean;
   created_at: string;
   updated_at: string;
   solutions: SolutionOut[];

@@ -261,6 +261,14 @@ export default function ProblemsPage() {
                       </span>
                       {p.has_answer === false && <span className="rounded bg-yellow-50 px-1.5 py-0.5 text-yellow-700">无答案</span>}
                       {p.has_analysis === false && <span className="rounded bg-orange-50 px-1.5 py-0.5 text-orange-700">无解析</span>}
+                      {p.strategy_eligible === false ? (
+                        <span className="rounded bg-gray-100 px-1.5 py-0.5 text-gray-500">不可分析</span>
+                      ) : (
+                        <span className="rounded bg-blue-50 px-1.5 py-0.5 text-blue-700">可分析</span>
+                      )}
+                      {p.solution_source === "ai" && (
+                        <span className="rounded bg-red-50 px-1.5 py-0.5 text-red-600">AI答案</span>
+                      )}
                     </span>
                     <div className="mt-1 line-clamp-2 text-gray-700"><RichMath text={p.content} /></div>
                   </td>

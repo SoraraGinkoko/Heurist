@@ -102,6 +102,10 @@ export default function ProblemDetailPage() {
             </span>
             {problem.has_answer === false && <span className="text-yellow-600">无答案</span>}
             {problem.has_analysis === false && <span className="text-orange-600">无解析</span>}
+            {problem.strategy_eligible === false && (
+              <span className="text-gray-400">不可作为策略材料</span>
+            )}
+            {problem.solution_source === "ai" && <span className="text-red-600">AI 答案（不可用）</span>}
             {problem.is_favorite && <span className="text-yellow-500">★ 已收藏</span>}
           </div>
         </div>

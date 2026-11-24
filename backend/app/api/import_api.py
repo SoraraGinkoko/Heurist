@@ -266,6 +266,7 @@ async def commit(req: ImportCommitRequest, db: AsyncSession = Depends(get_db)):
                 pdf_file=req.pdf_file,
                 page_number=item.source_page,
                 review_status="pending",
+                solution_source="source",
                 knowledge_point_ids=[kp_map[n] for n in item.knowledge_points if n in kp_map],
                 question_type_ids=[qt_map[n] for n in item.question_types if n in qt_map],
                 solutions=[

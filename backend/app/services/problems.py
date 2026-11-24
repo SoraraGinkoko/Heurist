@@ -119,11 +119,12 @@ async def get_problem(session: AsyncSession, problem_id: int) -> Problem | None:
 
 async def create_problem(session: AsyncSession, data: ProblemCreate) -> Problem:
     await _validate_fk(session, data.subject_id, data.chapter_id)
-    problem = Problem(
-        **data.model_dump(
-            exclude={"knowledge_point_ids", "question_type_ids", "technique_ids", "solutions"}
-        )
+    payload = data.model_dump(
+        exclude={"knowledge_point_ids", "question_type_ids", "technique_ids", "solutions"}
     )
+    if not payload.get("solution_source"):
+        payload["solution_source"] = "human"
+    problem = Problem(**payload)
 
     # 在 add 之前给 transient 对象设置多对多关系，避免异步懒加载（MissingGreenlet）
     problem.knowledge_points = await _load_by_ids(

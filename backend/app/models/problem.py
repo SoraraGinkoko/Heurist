@@ -36,6 +36,8 @@ class Problem(Base):
     strategy_analyzed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # 答案/解析来源：source=资料原文，human=人工录入/确认，ai=本系统生成（不可用于策略分析）
+    solution_source: Mapped[str | None] = mapped_column(String(20), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
