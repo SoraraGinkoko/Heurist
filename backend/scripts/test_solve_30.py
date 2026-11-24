@@ -39,18 +39,15 @@ JUDGE_PROMPT = r"""你是一名考研数学教研员。下面给出一道题的�
 async def solve_one(db, problem: Problem) -> dict:
     strategies = await retrieve_strategies(db, problem)
     briefs = [_brief(t) for t in strategies]
-    parsed = await parse_expression(problem.content)
-    # 确定性优先：用正规化后的原文
-    parsed_text = normalize_exponent_scope(problem.content)
-    if not parsed_text.strip():
-        parsed_text = problem.content
+    # 与系统一致：确定性正规化原文（无额外解析调用）
+    parsed_text = normalize_exponent_scope(problem.content) or problem.content
     messages = [
         {"role": "system", "content": SOLVE_PROMPT},
         {"role": "user", "content": build_solve_user_prompt(parsed_text, briefs)},
     ]
     data = await chat_json(messages, purpose="test")
     data = data if isinstance(data, dict) else {}
-    data["parsed"] = parsed.get("parsed")
+    data["parsed"] = parsed_text
     return data
 
 
