@@ -44,6 +44,8 @@ export interface ProblemFilters {
   difficulty?: number | null;
   review_status?: string | null;
   is_favorite?: boolean | null;
+  strategy_analyzed?: boolean | null;
+  has_answer?: boolean | null;
 }
 
 export const api = {

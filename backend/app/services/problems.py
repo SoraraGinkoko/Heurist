@@ -1,5 +1,5 @@
 from fastapi import HTTPException
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -58,6 +58,8 @@ async def list_problems(
     difficulty: int | None = None,
     review_status: str | None = None,
     is_favorite: bool | None = None,
+    strategy_analyzed: bool | None = None,
+    has_answer: bool | None = None,
 ):
     conds = []
     if q:
@@ -80,6 +82,11 @@ async def list_problems(
         conds.append(Problem.review_status == review_status)
     if is_favorite is not None:
         conds.append(Problem.is_favorite == is_favorite)
+    if strategy_analyzed is not None:
+        conds.append(Problem.strategy_analyzed == strategy_analyzed)
+    if has_answer is not None:
+        has = and_(Problem.answer.isnot(None), Problem.answer != "")
+        conds.append(has if has_answer else or_(Problem.answer.is_(None), Problem.answer == ""))
     if knowledge_point_id is not None:
         sub = select(problem_knowledge_points.c.problem_id).where(
             problem_knowledge_points.c.knowledge_point_id == knowledge_point_id

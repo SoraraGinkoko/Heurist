@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, computed_field
 
 from app.schemas.taxonomy import KnowledgePointOut, QuestionTypeOut
 from app.schemas.technique import TechniqueOut
@@ -83,12 +83,24 @@ class ProblemOut(BaseModel):
     review_status: str
     is_favorite: bool
     note: str | None
+    strategy_analyzed: bool = False
+    strategy_analyzed_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
     solutions: list[SolutionOut] = Field(default_factory=list)
     knowledge_points: list[KnowledgePointOut] = Field(default_factory=list)
     question_types: list[QuestionTypeOut] = Field(default_factory=list)
     techniques: list[TechniqueOut] = Field(default_factory=list)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def has_answer(self) -> bool:
+        return bool(self.answer and self.answer.strip())
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def has_analysis(self) -> bool:
+        return bool((self.analysis and self.analysis.strip()) or self.solutions)
 
 
 class ProblemListOut(BaseModel):

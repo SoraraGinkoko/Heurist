@@ -97,6 +97,11 @@ export default function ProblemDetailPage() {
           <div className="mt-1 flex items-center gap-2 text-sm text-gray-500">
             <span className="rounded bg-gray-100 px-2 py-0.5">{REVIEW_LABELS[problem.review_status] ?? problem.review_status}</span>
             <span>难度 {problem.difficulty}</span>
+            <span className={problem.strategy_analyzed ? "text-green-600" : "text-gray-400"}>
+              {problem.strategy_analyzed ? "策略已分析" : "策略未分析"}
+            </span>
+            {problem.has_answer === false && <span className="text-yellow-600">无答案</span>}
+            {problem.has_analysis === false && <span className="text-orange-600">无解析</span>}
             {problem.is_favorite && <span className="text-yellow-500">★ 已收藏</span>}
           </div>
         </div>

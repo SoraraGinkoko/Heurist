@@ -78,6 +78,10 @@ export interface Problem {
   review_status: string;
   is_favorite: boolean;
   note?: string | null;
+  strategy_analyzed?: boolean;
+  strategy_analyzed_at?: string | null;
+  has_answer?: boolean;
+  has_analysis?: boolean;
   created_at: string;
   updated_at: string;
   solutions: SolutionOut[];

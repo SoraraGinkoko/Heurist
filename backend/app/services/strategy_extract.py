@@ -1,5 +1,6 @@
 """从一道题的解析中提取候选策略；批量分析；以及把多个案例重新归纳成更成熟的策略。"""
 import logging
+from datetime import datetime, timezone
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -98,6 +99,11 @@ async def extract_and_apply(
         if auto_review:
             review = await review_strategy(technique, [problem])
             apply_review_verdict(technique, review)
+
+    # 只要有解析就标记为「已做策略分析」（含 0 条候选，表示"分析过但没有可提取的策略"）
+    if _analysis_text(problem).strip():
+        problem.strategy_analyzed = True
+        problem.strategy_analyzed_at = datetime.now(timezone.utc)
 
     return {"created": created, "merged": merged, "skipped": skipped}
 
