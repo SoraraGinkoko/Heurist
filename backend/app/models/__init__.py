@@ -13,6 +13,7 @@ from app.models.usage import LlmUsage
 from app.models.document import Document, DocumentChunk
 from app.models.evidence import TechniqueEvidence
 from app.models.knowledge import KnowledgeContent, KnowledgePointRelation
+from app.models.solve import SolveRecord
 
 __all__ = [
     "Base",
@@ -30,6 +31,7 @@ __all__ = [
     "TechniqueEvidence",
     "KnowledgeContent",
     "KnowledgePointRelation",
+    "SolveRecord",
     "problem_knowledge_points",
     "problem_question_types",
     "problem_techniques",

@@ -24,6 +24,10 @@ export default function ProblemDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [extracting, setExtracting] = useState(false);
   const [strategyMsg, setStrategyMsg] = useState<string | null>(null);
+  const [solving, setSolving] = useState(false);
+  const [solveResult, setSolveResult] = useState<Awaited<
+    ReturnType<typeof api.solve.problem>
+  > | null>(null);
 
   useEffect(() => {
     api.problems
@@ -59,6 +63,20 @@ export default function ProblemDetailPage() {
       setStrategyMsg(e instanceof Error ? e.message : String(e));
     } finally {
       setExtracting(false);
+    }
+  };
+
+  const handleSolve = async () => {
+    setSolving(true);
+    setSolveResult(null);
+    setError(null);
+    try {
+      const r = await api.solve.problem(id);
+      setSolveResult(r);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSolving(false);
     }
   };
 
@@ -110,6 +128,13 @@ export default function ProblemDetailPage() {
         </div>
         <div className="flex items-center gap-2">
           <button
+            className="rounded border border-indigo-300 px-3 py-1.5 text-sm text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"
+            disabled={solving}
+            onClick={handleSolve}
+          >
+            {solving ? "解题中…" : "AI 解题"}
+          </button>
+          <button
             className="rounded border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50 disabled:opacity-50"
             disabled={extracting}
             onClick={handleExtract}
@@ -127,6 +152,46 @@ export default function ProblemDetailPage() {
 
       {strategyMsg && (
         <p className="mt-2 rounded bg-blue-50 p-2 text-sm text-blue-700">{strategyMsg}</p>
+      )}
+
+      {solveResult && (
+        <section className="mt-4 rounded-lg border border-indigo-200 bg-indigo-50/40 p-4">
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="font-semibold">AI 解题</h2>
+            <span className="text-xs text-gray-500">
+              置信度 {Math.round((solveResult.confidence ?? 0) * 100)}%
+              {solveResult.no_strategy && " · 无匹配策略（自由解答）"}
+            </span>
+          </div>
+          {solveResult.identified && (
+            <p className="mb-2 text-sm text-gray-700">识别：{solveResult.identified}</p>
+          )}
+          {solveResult.used_techniques && solveResult.used_techniques.length > 0 && (
+            <p className="mb-2 text-sm text-gray-600">
+              用到策略：
+              {solveResult.used_techniques
+                .map((tid) => {
+                  const c = solveResult.candidates.find((x) => x.id === tid);
+                  return c ? c.name : `#${tid}`;
+                })
+                .join("、")}
+            </p>
+          )}
+          {solveResult.steps && (
+            <div className="rounded bg-white p-3 text-sm">
+              <RichMath text={solveResult.steps} />
+            </div>
+          )}
+          {solveResult.answer && (
+            <p className="mt-2 text-sm">
+              <b>答案：</b>
+              {solveResult.answer}
+            </p>
+          )}
+          {solveResult.standard_answer && (
+            <p className="mt-1 text-sm text-gray-500">标准答案：{solveResult.standard_answer}</p>
+          )}
+        </section>
       )}
 
       <section className="mt-5 rounded-lg border border-gray-200 bg-white p-5">

@@ -377,3 +377,36 @@ def build_strategy_user_prompt(
 【解析】
 {analysis}
 """
+
+
+SOLVE_PROMPT = r"""你是一名考研数学解题助教。下面给出题目，以及从策略库检索到的【候选策略】。
+
+## 要求
+1. 先用一两句话说明识别到的题目类型与关键特征（identified）。
+2. 若【候选策略】中有适合的，**优先按它解**，并在 used_techniques 里填策略 id。
+3. 若没有合适的策略，可自由解答，但 no_strategy 填 true。
+4. 分步解答（steps），公式用 LaTeX；最终答案放 answer。
+5. 不编造；不确定的地方要明确标出。
+6. 只输出 JSON。
+
+## 输出
+{"identified": "...", "used_techniques": [1, 2], "no_strategy": false, "steps": "...", "answer": "...", "confidence": 0.0}"""
+
+
+def build_solve_user_prompt(content: str, strategies: list[dict]) -> str:
+    lines = []
+    for s in strategies:
+        lines.append(
+            f'#{s["id"]} {s["name"]}（{s.get("level") or "specific"}）\n'
+            f'  识别特征：{s.get("recognition_features") or "（无）"}\n'
+            f'  适用条件：{s.get("applicability_conditions") or "（无）"}\n'
+            f'  核心做法：{s.get("core_strategy") or "（无）"}\n'
+            f'  步骤：{s.get("steps") or "（无）"}'
+        )
+    text = "\n\n".join(lines) if lines else "（策略库没有可用策略，可自由解答）"
+    return f"""【题目】
+{content}
+
+【候选策略】
+{text}
+"""

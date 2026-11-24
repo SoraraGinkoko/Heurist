@@ -303,4 +303,19 @@ export const api = {
         { method: "POST" },
       ),
   },
+  solve: {
+    problem: (problemId: number) =>
+      request<{
+        record_id: number;
+        identified: string | null;
+        used_techniques: number[] | null;
+        no_strategy: boolean;
+        steps: string | null;
+        answer: string | null;
+        confidence: number;
+        candidates: { id: number; name: string; level: string }[];
+        standard_answer: string | null;
+        standard_analysis: string | null;
+      }>("/solve", { method: "POST", body: JSON.stringify({ problem_id: problemId }) }),
+  },
 };
