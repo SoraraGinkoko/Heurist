@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { api } from "@/lib/api";
-import { RichMath } from "@/components/Latex";
+import { ProblemContent } from '@/components/ProblemContent';
+import { RichMath } from '@/components/Latex';
 
 interface Item {
   id: number;
@@ -114,7 +115,7 @@ export default function AnswerBookDetailPage() {
             </div>
             <div className="mt-2 rounded border-l-4 border-blue-400 bg-canvas p-2 text-sm text-ink">
               <span className="mr-2 font-medium text-primary">第 {it.seq} 题</span>
-              <RichMath text={it.content ?? ""} />
+              <ProblemContent text={it.content ?? ""} />
             </div>
             <div className="mt-2 text-sm">
               <span className="text-muted">答案：</span>

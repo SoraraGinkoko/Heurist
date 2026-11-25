@@ -5,7 +5,8 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import type { Problem } from "@/lib/types";
-import { RichMath } from "@/components/Latex";
+import { ProblemContent } from '@/components/ProblemContent';
+import { RichMath } from '@/components/Latex';
 import { ProblemForm } from "@/components/ProblemForm";
 
 const REVIEW_LABELS: Record<string, string> = {
@@ -224,7 +225,7 @@ export default function ProblemDetailPage() {
 
       <section className="mt-5 rounded-lg border border-line bg-surface p-5">
         <div className="mb-2 text-xs font-medium uppercase text-muted">题干</div>
-        <RichMath text={problem.content} />
+        <ProblemContent text={problem.content} />
       </section>
 
       {problem.answer && (

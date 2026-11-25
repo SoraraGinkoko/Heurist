@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api";
 import type { Chapter, KnowledgePoint, Problem, QuestionType, SolutionIn, Subject, Technique } from "@/lib/types";
-import { RichMath } from "@/components/Latex";
+import { ProblemContent } from '@/components/ProblemContent';
+import { RichMath } from '@/components/Latex';
 
 const REVIEW_STATUSES = [
   { value: "draft", label: "草稿" },
@@ -354,7 +355,7 @@ export function ProblemForm({ initial }: ProblemFormProps) {
           <div className="space-y-3 text-sm">
             <div>
               <div className="text-xs text-muted">题干</div>
-              <RichMath text={content} />
+              <ProblemContent text={content} />
             </div>
             {answer && (
               <div>
