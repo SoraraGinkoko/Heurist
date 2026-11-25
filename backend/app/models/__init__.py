@@ -14,6 +14,8 @@ from app.models.document import Document, DocumentChunk
 from app.models.evidence import TechniqueEvidence
 from app.models.knowledge import KnowledgeContent, KnowledgePointRelation
 from app.models.solve import SolveRecord
+from app.models.answer_book import AnswerBook, AnswerBookItem
+from app.models.wrong import WrongProblem
 
 __all__ = [
     "Base",
@@ -32,6 +34,9 @@ __all__ = [
     "KnowledgeContent",
     "KnowledgePointRelation",
     "SolveRecord",
+    "AnswerBook",
+    "AnswerBookItem",
+    "WrongProblem",
     "problem_knowledge_points",
     "problem_question_types",
     "problem_techniques",

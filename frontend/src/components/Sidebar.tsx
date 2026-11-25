@@ -8,6 +8,8 @@ const nav = [
   { href: "/problems", label: "题库" },
   { href: "/problems/new", label: "新建题目" },
   { href: "/documents", label: "资料导入" },
+  { href: "/answer-books", label: "答案册" },
+  { href: "/wrong", label: "错题集" },
   { href: "/strategies", label: "策略库" },
   { href: "/knowledge", label: "知识体系" },
   { href: "/taxonomy", label: "知识管理" },

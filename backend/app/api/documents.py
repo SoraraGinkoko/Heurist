@@ -10,6 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import SessionLocal, get_db
 from app.models import (
+    AnswerBook,
+    AnswerBookItem,
     Chapter,
     Document,
     DocumentChunk,
@@ -468,6 +470,7 @@ async def _run_answer_book(task_id: str, document_id: int) -> None:
                 entries.append(
                     {
                         "index": i,
+                        "problem_id": p.id,
                         "content": p.content,
                         "answer": r.get("answer"),
                         "analysis": r.get("analysis"),
@@ -475,6 +478,24 @@ async def _run_answer_book(task_id: str, document_id: int) -> None:
                         "source_label": label,
                     }
                 )
+
+            # 存档到数据库
+            book = AnswerBook(document_id=document_id, title=doc.title)
+            db.add(book)
+            await db.flush()
+            for e in entries:
+                db.add(
+                    AnswerBookItem(
+                        book_id=book.id,
+                        seq=e["index"],
+                        problem_id=e["problem_id"],
+                        answer=e["answer"],
+                        analysis=e["analysis"],
+                        source=e["source"],
+                    )
+                )
+            await db.commit()
+            task["book_id"] = book.id
 
             data = build_answer_book(doc.title, entries)
             out = Path("data") / "answers" / f"doc_{document_id}.pdf"

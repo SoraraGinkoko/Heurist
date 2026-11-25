@@ -301,6 +301,7 @@ export const api = {
         total: number;
         pdf_url: string | null;
         count: number;
+        book_id: number | null;
         error: string | null;
       }>(`/documents/answer-book/progress/${taskId}`),
   },
@@ -369,5 +370,44 @@ export const api = {
         has_standard_answer: boolean;
         solution_source: string | null;
       } | null>(`/solve/${problemId}/latest`),
+  },
+  answerBooks: {
+    list: () =>
+      request<
+        {
+          id: number;
+          title: string;
+          document_id: number | null;
+          count: number;
+          created_at: string;
+        }[]
+      >("/answer-books"),
+    get: (id: number) =>
+      request<{
+        id: number;
+        title: string;
+        document_id: number | null;
+        created_at: string;
+        items: {
+          id: number;
+          seq: number;
+          problem_id: number | null;
+          content: string | null;
+          answer: string | null;
+          analysis: string | null;
+          source: string | null;
+          is_wrong: boolean;
+        }[];
+      }>(`/answer-books/${id}`),
+  },
+  wrong: {
+    list: () =>
+      request<
+        { problem_id: number; content: string | null; answer: string | null; created_at: string }[]
+      >("/wrong-problems"),
+    add: (problemId: number) =>
+      request<{ ok: boolean }>(`/wrong-problems/${problemId}`, { method: "POST" }),
+    remove: (problemId: number) =>
+      request<void>(`/wrong-problems/${problemId}`, { method: "DELETE" }),
   },
 };

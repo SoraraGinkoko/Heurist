@@ -1,0 +1,113 @@
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from app.db import get_db
+from app.models import AnswerBook, Problem, WrongProblem
+
+router = APIRouter()
+
+
+@router.get("/answer-books")
+async def list_books(db: AsyncSession = Depends(get_db)):
+    books = list(
+        (
+            await db.scalars(
+                select(AnswerBook).options(selectinload(AnswerBook.items)).order_by(AnswerBook.id.desc())
+            )
+        ).all()
+    )
+    return [
+        {
+            "id": b.id,
+            "title": b.title,
+            "document_id": b.document_id,
+            "count": len(b.items),
+            "created_at": b.created_at,
+        }
+        for b in books
+    ]
+
+
+@router.get("/answer-books/{book_id}")
+async def get_book(book_id: int, db: AsyncSession = Depends(get_db)):
+    book = await db.scalar(
+        select(AnswerBook).options(selectinload(AnswerBook.items)).where(AnswerBook.id == book_id)
+    )
+    if book is None:
+        raise HTTPException(status_code=404, detail="答案册不存在")
+
+    pids = [it.problem_id for it in book.items if it.problem_id]
+    problems = (
+        {p.id: p for p in (await db.scalars(select(Problem).where(Problem.id.in_(pids)))).all()}
+        if pids
+        else {}
+    )
+    wrong_ids = set(
+        (await db.scalars(select(WrongProblem.problem_id).where(WrongProblem.problem_id.in_(pids)))).all()
+    ) if pids else set()
+
+    items = [
+        {
+            "id": it.id,
+            "seq": it.seq,
+            "problem_id": it.problem_id,
+            "content": problems[it.problem_id].content if it.problem_id in problems else None,
+            "answer": it.answer,
+            "analysis": it.analysis,
+            "source": it.source,
+            "is_wrong": it.problem_id in wrong_ids,
+        }
+        for it in book.items
+    ]
+    return {
+        "id": book.id,
+        "title": book.title,
+        "document_id": book.document_id,
+        "created_at": book.created_at,
+        "items": items,
+    }
+
+
+@router.get("/wrong-problems")
+async def list_wrong(db: AsyncSession = Depends(get_db)):
+    rows = list((await db.scalars(select(WrongProblem).order_by(WrongProblem.id.desc()))).all())
+    pids = [r.problem_id for r in rows]
+    problems = (
+        {p.id: p for p in (await db.scalars(select(Problem).where(Problem.id.in_(pids)))).all()}
+        if pids
+        else {}
+    )
+    return [
+        {
+            "problem_id": r.problem_id,
+            "created_at": r.created_at,
+            "content": problems[r.problem_id].content if r.problem_id in problems else None,
+            "answer": problems[r.problem_id].answer if r.problem_id in problems else None,
+        }
+        for r in rows
+    ]
+
+
+@router.post("/wrong-problems/{problem_id}")
+async def add_wrong(problem_id: int, db: AsyncSession = Depends(get_db)):
+    if await db.get(Problem, problem_id) is None:
+        raise HTTPException(status_code=404, detail="题目不存在")
+    existing = await db.scalar(
+        select(WrongProblem).where(WrongProblem.problem_id == problem_id)
+    )
+    if existing is None:
+        db.add(WrongProblem(problem_id=problem_id))
+        await db.commit()
+    return {"ok": True}
+
+
+@router.delete("/wrong-problems/{problem_id}", status_code=204)
+async def remove_wrong(problem_id: int, db: AsyncSession = Depends(get_db)):
+    existing = await db.scalar(
+        select(WrongProblem).where(WrongProblem.problem_id == problem_id)
+    )
+    if existing is not None:
+        await db.delete(existing)
+        await db.commit()

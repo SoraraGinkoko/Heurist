@@ -55,6 +55,7 @@ export default function DocumentsPage() {
   const [pageCount, setPageCount] = useState(0);
   const [page, setPage] = useState(1);
   const [answerPdf, setAnswerPdf] = useState<string | null>(null);
+  const [bookId, setBookId] = useState<number | null>(null);
 
   const loadDocs = useCallback(() => {
     api.documents.list().then(setDocs).catch((e) => setError(e.message));
@@ -155,6 +156,7 @@ export default function DocumentsPage() {
         const data = await api.documents.answerBookProgress(start.task_id);
         if (data.status === "done" && data.pdf_url) {
           setAnswerPdf(data.pdf_url);
+          setBookId(data.book_id ?? null);
           setMsg(`答案册已生成（${data.count} 题）`);
           return;
         }
@@ -349,7 +351,15 @@ export default function DocumentsPage() {
               target="_blank"
               rel="noreferrer"
             >
-              打开答案册
+              打开答案册 PDF
+            </a>
+          )}
+          {bookId && (
+            <a
+              className="rounded-md border border-blue-300 px-3 py-1.5 text-sm text-blue-700 hover:bg-blue-50"
+              href={`/answer-books/${bookId}`}
+            >
+              逐题勾错题
             </a>
           )}
           <span className="text-xs text-gray-400">把该文档的题目块结构化到上方审核区</span>

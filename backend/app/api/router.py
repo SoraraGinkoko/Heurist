@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api import (
+    answers,
     documents,
     import_api,
     knowledge,
@@ -20,3 +21,4 @@ api_router.include_router(settings_api.router, prefix="/settings", tags=["settin
 api_router.include_router(documents.router, prefix="/documents", tags=["documents"])
 api_router.include_router(knowledge.router, prefix="/knowledge", tags=["knowledge"])
 api_router.include_router(solve.router, prefix="/solve", tags=["solve"])
+api_router.include_router(answers.router, prefix="", tags=["answers"])
