@@ -72,46 +72,46 @@ export function DedupePanel({ onDeleted }: { onDeleted?: () => void }) {
     <div>
       <div className="flex flex-wrap items-center gap-2">
         <button
-          className="rounded-md bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-700 disabled:opacity-50"
+          className="rounded-md bg-primary px-3 py-1.5 text-sm text-white hover:bg-primary-hover disabled:opacity-50"
           disabled={loading}
           onClick={load}
         >
           {loading ? "扫描中…" : "重新扫描"}
         </button>
-        <label className="flex items-center gap-1 text-sm text-gray-600">
+        <label className="flex items-center gap-1 text-sm text-muted">
           相似阈值
           <input
             type="number"
             min={0}
             max={16}
-            className="w-16 rounded border border-gray-300 px-2 py-1 text-sm"
+            className="w-16 rounded border border-line px-2 py-1 text-sm"
             value={maxHamming}
             onChange={(e) => setMaxHamming(Number(e.target.value))}
           />
-          <span className="text-xs text-gray-400">（越小越严格，默认 3）</span>
+          <span className="text-xs text-muted">（越小越严格，默认 3）</span>
         </label>
         <button
-          className="rounded-md bg-red-600 px-3 py-1.5 text-sm text-white hover:bg-red-700 disabled:opacity-40"
+          className="rounded-md bg-danger px-3 py-1.5 text-sm text-white hover:bg-red-700 disabled:opacity-40"
           disabled={selected.size === 0}
           onClick={removeSelected}
         >
           删除选中（{selected.size}）
         </button>
-        <span className="text-sm text-gray-500">
+        <span className="text-sm text-muted">
           共 {total} 题 / {groups.length} 组重复
         </span>
       </div>
 
-      {error && <p className="mt-3 rounded bg-red-50 p-2 text-sm text-red-600">{error}</p>}
+      {error && <p className="mt-3 rounded bg-red-50 p-2 text-sm text-danger">{error}</p>}
       {msg && <p className="mt-3 rounded bg-green-50 p-2 text-sm text-green-700">{msg}</p>}
 
       <div className="mt-3 max-h-[55vh] space-y-3 overflow-y-auto pr-1">
         {groups.length === 0 && !loading && (
-          <p className="text-sm text-gray-400">没有发现重复题目</p>
+          <p className="text-sm text-muted">没有发现重复题目</p>
         )}
         {groups.map((g, gi) => (
-          <div key={gi} className="rounded-lg border border-gray-200 bg-white p-3">
-            <div className="mb-2 flex items-center gap-2 text-xs text-gray-500">
+          <div key={gi} className="rounded-lg border border-line bg-surface p-3">
+            <div className="mb-2 flex items-center gap-2 text-xs text-muted">
               <span className="rounded bg-yellow-100 px-2 py-0.5 text-yellow-700">
                 相似度 {(g.similarity * 100).toFixed(0)}%
               </span>
@@ -122,7 +122,7 @@ export function DedupePanel({ onDeleted }: { onDeleted?: () => void }) {
                 <label
                   key={p.id}
                   className={`flex cursor-pointer gap-2 rounded border p-2 ${
-                    selected.has(p.id) ? "border-red-300 bg-red-50" : "border-gray-200"
+                    selected.has(p.id) ? "border-red-300 bg-red-50" : "border-line"
                   }`}
                 >
                   <input
@@ -132,12 +132,12 @@ export function DedupePanel({ onDeleted }: { onDeleted?: () => void }) {
                     onChange={() => toggle(p.id)}
                   />
                   <div className="min-w-0">
-                    <div className="text-xs text-gray-400">
+                    <div className="text-xs text-muted">
                       #{p.id}
                       {p.source_name ? ` · ${p.source_name}` : ""}
                       {selected.has(p.id) ? " · 将删除" : " · 保留"}
                     </div>
-                    <div className="mt-1 text-sm text-gray-700">
+                    <div className="mt-1 text-sm text-ink">
                       <RichMath text={p.content} />
                     </div>
                   </div>

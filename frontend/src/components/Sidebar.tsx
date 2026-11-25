@@ -1,7 +1,8 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 const nav = [
   { href: "/", label: "Dashboard" },
@@ -19,12 +20,12 @@ const nav = [
 export function Sidebar() {
   const pathname = usePathname();
   return (
-    <aside className="w-56 shrink-0 border-r border-gray-200 bg-white">
-      <div className="border-b border-gray-100 px-5 py-4">
-        <div className="text-lg font-bold text-gray-900">Heurist</div>
-        <div className="text-xs text-gray-500">考研数学 · 数学二</div>
+    <aside className="flex w-56 shrink-0 flex-col border-r border-line bg-surface">
+      <div className="border-b border-line px-5 py-4">
+        <div className="text-lg font-bold text-ink">Heurist</div>
+        <div className="text-xs text-muted">考研数学 · 数学二</div>
       </div>
-      <nav className="flex flex-col gap-1 p-2">
+      <nav className="flex flex-1 flex-col gap-1 p-2">
         {nav.map((item) => {
           const active =
             pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href));
@@ -34,8 +35,8 @@ export function Sidebar() {
               href={item.href}
               className={`rounded-md px-3 py-2 text-sm ${
                 active
-                  ? "bg-blue-50 font-medium text-blue-700"
-                  : "text-gray-600 hover:bg-gray-100"
+                  ? "bg-primary-soft font-medium text-primary"
+                  : "text-muted hover:bg-canvas"
               }`}
             >
               {item.label}
@@ -43,6 +44,9 @@ export function Sidebar() {
           );
         })}
       </nav>
+      <div className="border-t border-line p-2">
+        <ThemeToggle />
+      </div>
     </aside>
   );
 }

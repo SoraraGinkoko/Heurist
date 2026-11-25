@@ -63,38 +63,38 @@ export default function KnowledgePage() {
   return (
     <div className="max-w-5xl">
       <h1 className="text-2xl font-bold">知识体系</h1>
-      <p className="mt-1 text-sm text-gray-500">
+      <p className="mt-1 text-sm text-muted">
         动态扩展：每个知识点可拥有任意多条定义 / 定理 / 公式 / 常见形式。
       </p>
-      {error && <p className="mt-3 rounded bg-red-50 p-2 text-sm text-red-600">{error}</p>}
+      {error && <p className="mt-3 rounded bg-red-50 p-2 text-sm text-danger">{error}</p>}
 
       <div className="mt-4 flex gap-4">
         <div className="w-72 shrink-0 space-y-3">
           {tree.map((s) => (
             <div key={s.id}>
-              <div className="text-sm font-medium text-gray-700">{s.name}</div>
+              <div className="text-sm font-medium text-ink">{s.name}</div>
               {s.chapters.map((c) => (
                 <details key={c.id} className="mt-1" open>
-                  <summary className="cursor-pointer text-xs text-gray-500">{c.name}</summary>
+                  <summary className="cursor-pointer text-xs text-muted">{c.name}</summary>
                   <div className="ml-2 mt-1 space-y-0.5">
                     {c.knowledge_points.map((k) => (
                       <button
                         key={k.id}
                         className={`block w-full truncate rounded px-2 py-0.5 text-left text-sm ${
                           kpId === k.id
-                            ? "bg-blue-50 text-blue-700"
-                            : "text-gray-600 hover:bg-gray-100"
+                            ? "bg-primary-soft text-primary"
+                            : "text-muted hover:bg-canvas"
                         }`}
                         onClick={() => openKp(k.id, k.name)}
                       >
                         {k.name}
                         {k.contents > 0 && (
-                          <span className="ml-1 text-xs text-gray-400">{k.contents}</span>
+                          <span className="ml-1 text-xs text-muted">{k.contents}</span>
                         )}
                       </button>
                     ))}
                     {c.knowledge_points.length === 0 && (
-                      <span className="text-xs text-gray-300">（空）</span>
+                      <span className="text-xs text-muted">（空）</span>
                     )}
                   </div>
                 </details>
@@ -109,20 +109,20 @@ export default function KnowledgePage() {
               <h2 className="text-lg font-bold">{kpName}</h2>
               <div className="mt-2 space-y-2">
                 {contents.map((c) => (
-                  <div key={c.id} className="rounded-lg border border-gray-200 bg-white p-3">
-                    <span className="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-600">
+                  <div key={c.id} className="rounded-lg border border-line bg-surface p-3">
+                    <span className="rounded bg-canvas px-1.5 py-0.5 text-xs text-muted">
                       {TYPE_LABELS[c.content_type] ?? c.content_type}
                     </span>
-                    <div className="mt-1 text-sm text-gray-700">
+                    <div className="mt-1 text-sm text-ink">
                       <RichMath text={c.content} />
                     </div>
                   </div>
                 ))}
-                {contents.length === 0 && <p className="text-sm text-gray-400">暂无内容条目</p>}
+                {contents.length === 0 && <p className="text-sm text-muted">暂无内容条目</p>}
               </div>
             </div>
           ) : (
-            <p className="text-sm text-gray-400">选择左侧知识点查看内容</p>
+            <p className="text-sm text-muted">选择左侧知识点查看内容</p>
           )}
         </div>
       </div>

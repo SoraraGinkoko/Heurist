@@ -93,27 +93,27 @@ export default function TaxonomyPage() {
     try { await api.techniques.remove(id); load(); } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
   };
 
-  const inputCls = "rounded-md border border-gray-300 px-2 py-1.5 text-sm";
+  const inputCls = "rounded-md border border-line px-2 py-1.5 text-sm";
 
   return (
     <div>
       <h1 className="text-2xl font-bold">知识体系</h1>
-      <p className="mt-1 text-sm text-gray-500">知识点、题型、解题技巧三大体系（当前为第一阶段骨架，可增删）。</p>
-      {error && <p className="mt-3 rounded bg-red-50 p-3 text-sm text-red-600">{error}</p>}
+      <p className="mt-1 text-sm text-muted">知识点、题型、解题技巧三大体系（当前为第一阶段骨架，可增删）。</p>
+      {error && <p className="mt-3 rounded bg-red-50 p-3 text-sm text-danger">{error}</p>}
 
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
         {/* 知识点 */}
-        <section className="rounded-lg border border-gray-200 bg-white p-5">
+        <section className="rounded-lg border border-line bg-surface p-5">
           <h2 className="text-base font-semibold">知识点体系</h2>
           <div className="mt-3 max-h-[420px] overflow-y-auto text-sm">
             {subjects.map((s) => (
               <div key={s.id} className="mb-2">
-                <div className="font-semibold text-gray-800">{s.name}</div>
+                <div className="font-semibold text-ink">{s.name}</div>
                 {chapters.filter((c) => c.subject_id === s.id).map((ch) => (
                   <div key={ch.id} className="ml-3 mt-1">
-                    <div className="text-gray-500">{ch.name}</div>
+                    <div className="text-muted">{ch.name}</div>
                     {knowledgePoints.filter((k) => k.chapter_id === ch.id).map((k) => (
-                      <div key={k.id} className="ml-4 flex items-center justify-between py-0.5 text-gray-700">
+                      <div key={k.id} className="ml-4 flex items-center justify-between py-0.5 text-ink">
                         <span>{k.name}</span>
                         <button className="text-xs text-red-400 hover:underline" onClick={() => delKnowledgePoint(k.id)}>删除</button>
                       </div>
@@ -123,50 +123,50 @@ export default function TaxonomyPage() {
               </div>
             ))}
           </div>
-          <div className="mt-3 flex gap-2 border-t border-gray-100 pt-3">
+          <div className="mt-3 flex gap-2 border-t border-line pt-3">
             <select className={inputCls} value={newKpChapter} onChange={(e) => setNewKpChapter(e.target.value === "" ? "" : Number(e.target.value))}>
               <option value="">选择章节</option>
               {chapters.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
             <input className={`${inputCls} flex-1`} placeholder="新知识点名称" value={newKpName} onChange={(e) => setNewKpName(e.target.value)} />
-            <button className="rounded bg-blue-600 px-3 py-1.5 text-sm text-white" onClick={addKnowledgePoint}>添加</button>
+            <button className="rounded bg-primary px-3 py-1.5 text-sm text-white" onClick={addKnowledgePoint}>添加</button>
           </div>
         </section>
 
         {/* 题型 */}
-        <section className="rounded-lg border border-gray-200 bg-white p-5">
+        <section className="rounded-lg border border-line bg-surface p-5">
           <h2 className="text-base font-semibold">题型体系</h2>
           <div className="mt-3 max-h-[420px] overflow-y-auto text-sm">
             <QuestionTypeTree nodes={qtTree} onDelete={delQuestionType} />
           </div>
-          <div className="mt-3 flex gap-2 border-t border-gray-100 pt-3">
+          <div className="mt-3 flex gap-2 border-t border-line pt-3">
             <select className={inputCls} value={newQtParent} onChange={(e) => setNewQtParent(e.target.value === "" ? "" : Number(e.target.value))}>
               <option value="">（顶级题型）</option>
               {questionTypes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
             <input className={`${inputCls} flex-1`} placeholder="新题型名称" value={newQtName} onChange={(e) => setNewQtName(e.target.value)} />
-            <button className="rounded bg-blue-600 px-3 py-1.5 text-sm text-white" onClick={addQuestionType}>添加</button>
+            <button className="rounded bg-primary px-3 py-1.5 text-sm text-white" onClick={addQuestionType}>添加</button>
           </div>
         </section>
       </div>
 
       {/* 技巧库 */}
-      <section className="mt-6 rounded-lg border border-gray-200 bg-white p-5">
+      <section className="mt-6 rounded-lg border border-line bg-surface p-5">
         <h2 className="text-base font-semibold">解题技巧库</h2>
         <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {techniques.map((t) => (
-            <div key={t.id} className="rounded-md border border-gray-100 p-3">
+            <div key={t.id} className="rounded-md border border-line p-3">
               <div className="flex items-center justify-between">
-                <div className="font-medium text-gray-800">{t.name}</div>
+                <div className="font-medium text-ink">{t.name}</div>
                 <button className="text-xs text-red-400 hover:underline" onClick={() => delTechnique(t.id)}>删除</button>
               </div>
-              {t.core_strategy && <div className="mt-1 text-xs text-gray-500">{t.core_strategy}</div>}
+              {t.core_strategy && <div className="mt-1 text-xs text-muted">{t.core_strategy}</div>}
             </div>
           ))}
         </div>
-        <div className="mt-3 flex gap-2 border-t border-gray-100 pt-3">
+        <div className="mt-3 flex gap-2 border-t border-line pt-3">
           <input className={`${inputCls} flex-1`} placeholder="新技巧名称" value={newTechName} onChange={(e) => setNewTechName(e.target.value)} />
-          <button className="rounded bg-blue-600 px-3 py-1.5 text-sm text-white" onClick={addTechnique}>添加</button>
+          <button className="rounded bg-primary px-3 py-1.5 text-sm text-white" onClick={addTechnique}>添加</button>
         </div>
       </section>
     </div>
@@ -179,7 +179,7 @@ function QuestionTypeTree({ nodes, onDelete }: { nodes: QuestionType[]; onDelete
       {nodes.map((n) => (
         <div key={n.id}>
           <div className="flex items-center justify-between py-0.5">
-            <span className={n.parent_id == null ? "font-medium text-gray-700" : "text-gray-600"}>{n.name}</span>
+            <span className={n.parent_id == null ? "font-medium text-ink" : "text-muted"}>{n.name}</span>
             <button className="text-xs text-red-400 hover:underline" onClick={() => onDelete(n.id)}>删除</button>
           </div>
           {n.children && n.children.length > 0 && (

@@ -144,7 +144,7 @@ export default function ProblemsPage() {
   const subjectName = (id: number | null) => subjects.find((s) => s.id === id)?.name ?? "—";
   const chapterName = (id: number | null) => chapters.find((c) => c.id === id)?.name ?? "—";
 
-  const selectCls = "rounded-md border border-gray-300 px-2 py-1.5 text-sm";
+  const selectCls = "rounded-md border border-line px-2 py-1.5 text-sm";
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
@@ -153,12 +153,12 @@ export default function ProblemsPage() {
         <h1 className="text-2xl font-bold">题库</h1>
         <div className="flex items-center gap-2">
           <button
-            className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+            className="rounded-md border border-line bg-surface px-4 py-2 text-sm font-medium text-ink hover:bg-canvas"
             onClick={() => setShowDedupe(true)}
           >
             去重扫描
           </button>
-          <Link href="/problems/new" className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">
+          <Link href="/problems/new" className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-hover">
             + 新建题目
           </Link>
         </div>
@@ -173,24 +173,24 @@ export default function ProblemsPage() {
         >
           {analyzingBatch ? "分析中…" : `批量提取策略（${selected.size}）`}
         </button>
-        <Link href="/strategies" className="text-sm text-blue-600 underline">策略库 →</Link>
+        <Link href="/strategies" className="text-sm text-primary underline">策略库 →</Link>
         {selected.size > 0 && (
           <button
-            className="rounded border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-50"
+            className="rounded border border-line bg-surface px-3 py-1.5 text-sm text-muted hover:bg-canvas"
             onClick={() => setSelected(new Set())}
           >
             清空选择（{selected.size}）
           </button>
         )}
         {analyzingBatch && (
-          <span className="text-sm text-gray-500">{batchStage} {batchProgress}%</span>
+          <span className="text-sm text-muted">{batchStage} {batchProgress}%</span>
         )}
-        {batchMsg && <span className="text-sm text-blue-700">{batchMsg}</span>}
+        {batchMsg && <span className="text-sm text-primary">{batchMsg}</span>}
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <input
-          className="w-56 rounded-md border border-gray-300 px-2 py-1.5 text-sm"
+          className="w-56 rounded-md border border-line px-2 py-1.5 text-sm"
           placeholder="搜索题目 / 来源 / 解析…"
           value={q}
           onChange={(e) => { setQ(e.target.value); resetPage(); }}
@@ -234,12 +234,12 @@ export default function ProblemsPage() {
         </select>
       </div>
 
-      {error && <p className="mt-3 rounded bg-red-50 p-3 text-sm text-red-600">{error}</p>}
+      {error && <p className="mt-3 rounded bg-red-50 p-3 text-sm text-danger">{error}</p>}
 
       {/* 列表 */}
-      <div className="mt-4 overflow-hidden rounded-lg border border-gray-200 bg-white">
+      <div className="mt-4 overflow-hidden rounded-lg border border-line bg-surface">
         <table className="w-full text-sm">
-          <thead className="border-b border-gray-200 bg-gray-50 text-left text-xs text-gray-500">
+          <thead className="border-b border-line bg-canvas text-left text-xs text-muted">
             <tr>
               <th className="px-2 py-2">
                 <input
@@ -257,10 +257,10 @@ export default function ProblemsPage() {
           </thead>
           <tbody>
             {items.length === 0 ? (
-              <tr><td colSpan={6} className="px-4 py-8 text-center text-gray-400">暂无题目</td></tr>
+              <tr><td colSpan={6} className="px-4 py-8 text-center text-muted">暂无题目</td></tr>
             ) : (
               items.map((p) => (
-                <tr key={p.id} className="border-b border-gray-100 hover:bg-gray-50">
+                <tr key={p.id} className="border-b border-line hover:bg-canvas">
                   <td className="px-2 py-3">
                     <input
                       type="checkbox"
@@ -269,7 +269,7 @@ export default function ProblemsPage() {
                     />
                   </td>
                   <td className="px-4 py-3">
-                    <Link href={`/problems/${p.id}`} className="font-medium text-blue-600 hover:underline">
+                    <Link href={`/problems/${p.id}`} className="font-medium text-primary hover:underline">
                       {p.is_favorite && "★ "}#{p.id}
                     </Link>
                     <span className="ml-2 inline-flex align-middle">
@@ -277,23 +277,23 @@ export default function ProblemsPage() {
                         <span className="rounded bg-green-50 px-1.5 py-0.5 text-xs text-green-700">已分析</span>
                       ) : p.strategy_eligible === false ? (
                         <span
-                          className="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500"
+                          className="rounded bg-canvas px-1.5 py-0.5 text-xs text-muted"
                           title={p.solution_source === "ai" ? "AI 生成的答案，不可分析" : "无解析，不可分析"}
                         >
                           不可分析
                         </span>
                       ) : (
-                        <span className="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500">未分析</span>
+                        <span className="rounded bg-canvas px-1.5 py-0.5 text-xs text-muted">未分析</span>
                       )}
                     </span>
-                    <div className="mt-1 line-clamp-2 text-gray-700"><RichMath text={p.content} /></div>
+                    <div className="mt-1 line-clamp-2 text-ink"><RichMath text={p.content} /></div>
                   </td>
-                  <td className="px-4 py-3 text-gray-600">
+                  <td className="px-4 py-3 text-muted">
                     {subjectName(p.subject_id)} / {chapterName(p.chapter_id)}
                   </td>
                   <td className="px-4 py-3">{p.difficulty}</td>
                   <td className="px-4 py-3">{REVIEW_LABELS[p.review_status] ?? p.review_status}</td>
-                  <td className="px-4 py-3 text-gray-500">{p.source_name ?? "—"}</td>
+                  <td className="px-4 py-3 text-muted">{p.source_name ?? "—"}</td>
                 </tr>
               ))
             )}
@@ -302,11 +302,11 @@ export default function ProblemsPage() {
       </div>
 
       {/* 分页 */}
-      <div className="mt-4 flex items-center justify-between text-sm text-gray-600">
+      <div className="mt-4 flex items-center justify-between text-sm text-muted">
         <span>共 {total} 题</span>
         <div className="flex items-center gap-2">
           <button
-            className="rounded border border-gray-300 px-3 py-1 disabled:opacity-40"
+            className="rounded border border-line px-3 py-1 disabled:opacity-40"
             disabled={page <= 1}
             onClick={() => setPage(page - 1)}
           >
@@ -314,7 +314,7 @@ export default function ProblemsPage() {
           </button>
           <span>{page} / {totalPages}</span>
           <button
-            className="rounded border border-gray-300 px-3 py-1 disabled:opacity-40"
+            className="rounded border border-line px-3 py-1 disabled:opacity-40"
             disabled={page >= totalPages}
             onClick={() => setPage(page + 1)}
           >
@@ -329,13 +329,13 @@ export default function ProblemsPage() {
           onClick={() => setShowDedupe(false)}
         >
           <div
-            className="w-full max-w-3xl rounded-xl bg-white p-5 shadow-2xl"
+            className="w-full max-w-3xl rounded-xl bg-surface p-5 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-lg font-bold">题库去重</h2>
               <button
-                className="text-sm text-gray-500 hover:underline"
+                className="text-sm text-muted hover:underline"
                 onClick={() => setShowDedupe(false)}
               >
                 关闭

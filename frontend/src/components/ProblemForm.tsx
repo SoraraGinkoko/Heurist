@@ -146,8 +146,8 @@ export function ProblemForm({ initial }: ProblemFormProps) {
   ]);
 
   const inputCls =
-    "w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none";
-  const labelCls = "mb-1 block text-sm font-medium text-gray-700";
+    "w-full rounded-md border border-line px-3 py-2 text-sm focus:border-blue-500 focus:outline-none";
+  const labelCls = "mb-1 block text-sm font-medium text-ink";
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -202,7 +202,7 @@ export function ProblemForm({ initial }: ProblemFormProps) {
             </select>
           </div>
           <div className="flex items-end pb-2">
-            <label className="flex items-center gap-2 text-sm text-gray-700">
+            <label className="flex items-center gap-2 text-sm text-ink">
               <input type="checkbox" checked={isFavorite} onChange={(e) => setIsFavorite(e.target.checked)} />
               收藏
             </label>
@@ -240,10 +240,10 @@ export function ProblemForm({ initial }: ProblemFormProps) {
         {/* 解法 */}
         <div>
           <div className="mb-2 flex items-center justify-between">
-            <label className="text-sm font-medium text-gray-700">解法（推荐解法 + 备选解法）</label>
+            <label className="text-sm font-medium text-ink">解法（推荐解法 + 备选解法）</label>
             <button
               type="button"
-              className="rounded bg-gray-100 px-2 py-1 text-xs text-gray-700 hover:bg-gray-200"
+              className="rounded bg-canvas px-2 py-1 text-xs text-ink hover:bg-gray-200"
               onClick={() =>
                 setSolutions((prev) => [...prev, { kind: "alternative", title: "", content: "", is_verified: false, sort_order: prev.length }])
               }
@@ -253,10 +253,10 @@ export function ProblemForm({ initial }: ProblemFormProps) {
           </div>
           <div className="space-y-3">
             {solutions.map((s, i) => (
-              <div key={i} className="rounded-md border border-gray-200 p-3">
+              <div key={i} className="rounded-md border border-line p-3">
                 <div className="mb-2 flex items-center gap-3">
                   <select
-                    className="rounded border border-gray-300 px-2 py-1 text-sm"
+                    className="rounded border border-line px-2 py-1 text-sm"
                     value={s.kind}
                     onChange={(e) => updateSolution(i, { kind: e.target.value })}
                   >
@@ -264,7 +264,7 @@ export function ProblemForm({ initial }: ProblemFormProps) {
                     <option value="alternative">备选解法</option>
                   </select>
                   <input
-                    className="flex-1 rounded border border-gray-300 px-2 py-1 text-sm"
+                    className="flex-1 rounded border border-line px-2 py-1 text-sm"
                     value={s.title ?? ""}
                     placeholder="解法标题（可选）"
                     onChange={(e) => updateSolution(i, { title: e.target.value })}
@@ -292,12 +292,12 @@ export function ProblemForm({ initial }: ProblemFormProps) {
           <button
             type="button"
             disabled={saving}
-            className="rounded-md bg-blue-600 px-5 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+            className="rounded-md bg-primary px-5 py-2 text-sm font-medium text-white hover:bg-primary-hover disabled:opacity-50"
             onClick={handleSubmit}
           >
             {saving ? "保存中…" : isEdit ? "保存修改" : "创建题目"}
           </button>
-          {error && <span className="text-sm text-red-600">{error}</span>}
+          {error && <span className="text-sm text-danger">{error}</span>}
         </div>
       </div>
 
@@ -305,15 +305,15 @@ export function ProblemForm({ initial }: ProblemFormProps) {
       <div className="space-y-4">
         <div>
           <label className={labelCls}>关联知识点（按章节分组）</label>
-          <div className="max-h-56 overflow-y-auto rounded-md border border-gray-200 p-2">
+          <div className="max-h-56 overflow-y-auto rounded-md border border-line p-2">
             {subjects.map((subj) => (
               <div key={subj.id}>
-                <div className="px-1 py-1 text-xs font-bold text-gray-500">{subj.name}</div>
+                <div className="px-1 py-1 text-xs font-bold text-muted">{subj.name}</div>
                 {chapters.filter((c) => c.subject_id === subj.id).map((ch) => (
                   <div key={ch.id} className="pl-3">
-                    <div className="px-1 py-0.5 text-xs text-gray-400">{ch.name}</div>
+                    <div className="px-1 py-0.5 text-xs text-muted">{ch.name}</div>
                     {knowledgePoints.filter((k) => k.chapter_id === ch.id).map((k) => (
-                      <label key={k.id} className="flex items-center gap-2 px-2 py-1 text-sm hover:bg-gray-50">
+                      <label key={k.id} className="flex items-center gap-2 px-2 py-1 text-sm hover:bg-canvas">
                         <input type="checkbox" checked={kpIds.includes(k.id)} onChange={() => toggle(kpIds, setKpIds, k.id)} />
                         {k.name}
                       </label>
@@ -327,9 +327,9 @@ export function ProblemForm({ initial }: ProblemFormProps) {
 
         <div>
           <label className={labelCls}>题型</label>
-          <div className="max-h-40 overflow-y-auto rounded-md border border-gray-200 p-2">
+          <div className="max-h-40 overflow-y-auto rounded-md border border-line p-2">
             {flatQuestionTypes.map((t) => (
-              <label key={t.id} className="flex items-center gap-2 px-2 py-1 text-sm hover:bg-gray-50" style={{ paddingLeft: `${8 + t.depth * 16}px` }}>
+              <label key={t.id} className="flex items-center gap-2 px-2 py-1 text-sm hover:bg-canvas" style={{ paddingLeft: `${8 + t.depth * 16}px` }}>
                 <input type="checkbox" checked={qtIds.includes(t.id)} onChange={() => toggle(qtIds, setQtIds, t.id)} />
                 {t.name}
               </label>
@@ -339,9 +339,9 @@ export function ProblemForm({ initial }: ProblemFormProps) {
 
         <div>
           <label className={labelCls}>解题技巧</label>
-          <div className="max-h-40 overflow-y-auto rounded-md border border-gray-200 p-2">
+          <div className="max-h-40 overflow-y-auto rounded-md border border-line p-2">
             {techniques.map((t) => (
-              <label key={t.id} className="flex items-center gap-2 px-2 py-1 text-sm hover:bg-gray-50">
+              <label key={t.id} className="flex items-center gap-2 px-2 py-1 text-sm hover:bg-canvas">
                 <input type="checkbox" checked={techIds.includes(t.id)} onChange={() => toggle(techIds, setTechIds, t.id)} />
                 {t.name}
               </label>
@@ -349,22 +349,22 @@ export function ProblemForm({ initial }: ProblemFormProps) {
           </div>
         </div>
 
-        <div className="rounded-md border border-gray-200 bg-white p-3">
-          <div className="mb-2 text-sm font-medium text-gray-700">预览</div>
+        <div className="rounded-md border border-line bg-surface p-3">
+          <div className="mb-2 text-sm font-medium text-ink">预览</div>
           <div className="space-y-3 text-sm">
             <div>
-              <div className="text-xs text-gray-400">题干</div>
+              <div className="text-xs text-muted">题干</div>
               <RichMath text={content} />
             </div>
             {answer && (
               <div>
-                <div className="text-xs text-gray-400">答案</div>
+                <div className="text-xs text-muted">答案</div>
                 <RichMath text={answer} />
               </div>
             )}
             {analysis && (
               <div>
-                <div className="text-xs text-gray-400">解析</div>
+                <div className="text-xs text-muted">解析</div>
                 <RichMath text={analysis} />
               </div>
             )}

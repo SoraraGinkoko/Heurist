@@ -37,7 +37,7 @@ const TYPE_LABELS: Record<string, string> = {
   other: "其他",
 };
 
-const inputCls = "w-full rounded border border-gray-300 px-2 py-1 text-sm font-mono";
+const inputCls = "w-full rounded border border-line px-2 py-1 text-sm font-mono";
 
 export default function DocumentsPage() {
   const { track } = useTasks();
@@ -253,7 +253,7 @@ export default function DocumentsPage() {
   return (
     <div className="max-w-6xl">
       <h1 className="text-2xl font-bold">资料导入</h1>
-      <p className="mt-1 text-sm text-gray-500">
+      <p className="mt-1 text-sm text-muted">
         上传一次 → 自动分块 → 题目块结构化进题库、讲义块提策略 / 提知识点。
       </p>
 
@@ -268,17 +268,17 @@ export default function DocumentsPage() {
             if (f) upload(f);
           }}
         />
-        {busy && <span className="text-sm text-gray-500">处理中…（PDF 约 1–3 分钟）</span>}
-        {loadingProblems && <span className="text-sm text-gray-500">结构化题目中…</span>}
+        {busy && <span className="text-sm text-muted">处理中…（PDF 约 1–3 分钟）</span>}
+        {loadingProblems && <span className="text-sm text-muted">结构化题目中…</span>}
       </div>
 
-      {error && <p className="mt-3 rounded bg-red-50 p-2 text-sm text-red-600">{error}</p>}
-      {msg && <p className="mt-3 rounded bg-blue-50 p-2 text-sm text-blue-700">{msg}</p>}
+      {error && <p className="mt-3 rounded bg-red-50 p-2 text-sm text-danger">{error}</p>}
+      {msg && <p className="mt-3 rounded bg-primary-soft p-2 text-sm text-primary">{msg}</p>}
 
       {problems.length > 0 && (
-        <section className="mt-4 rounded-lg border border-gray-200 bg-white p-4">
+        <section className="mt-4 rounded-lg border border-line bg-surface p-4">
           <div className="mb-2 flex items-center justify-between">
-            <span className="text-sm text-gray-600">
+            <span className="text-sm text-muted">
               识别到 <b>{problems.length}</b> 道题（可编辑后入库）
             </span>
             <button
@@ -291,8 +291,8 @@ export default function DocumentsPage() {
           </div>
           <div className="max-h-[50vh] space-y-2 overflow-y-auto pr-1">
             {problems.map((p, i) => (
-              <div key={i} className="rounded border border-gray-200 p-2">
-                <div className="mb-1 flex items-center justify-between text-xs text-gray-400">
+              <div key={i} className="rounded border border-line p-2">
+                <div className="mb-1 flex items-center justify-between text-xs text-muted">
                   <span>#{i + 1} · 难度 {p.difficulty}</span>
                   <button className="text-red-400 hover:underline" onClick={() => removeProblem(i)}>
                     删除
@@ -303,7 +303,7 @@ export default function DocumentsPage() {
                   value={p.content}
                   onChange={(e) => updateProblem(i, { content: e.target.value })}
                 />
-                <div className="mt-1 text-sm text-gray-700">
+                <div className="mt-1 text-sm text-ink">
                   <RichMath text={p.content} />
                 </div>
               </div>
@@ -315,27 +315,27 @@ export default function DocumentsPage() {
       {docId && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <button
-            className="rounded-md bg-blue-600 px-3 py-1.5 text-sm text-white hover:bg-blue-700 disabled:opacity-50"
+            className="rounded-md bg-primary px-3 py-1.5 text-sm text-white hover:bg-primary-hover disabled:opacity-50"
             disabled={loadingProblems}
             onClick={() => loadProblems(docId)}
           >
             {loadingProblems ? "结构化中…" : "提取题目（结构化）"}
           </button>
           <button
-            className="rounded-md bg-indigo-600 px-3 py-1.5 text-sm text-white hover:bg-indigo-700"
+            className="rounded-md bg-primary px-3 py-1.5 text-sm text-white hover:bg-indigo-700"
             onClick={() => extractLectureAll(docId)}
           >
             自动提取（策略+知识点）
           </button>
           <button
-            className="rounded-md bg-emerald-600 px-3 py-1.5 text-sm text-white hover:bg-emerald-700"
+            className="rounded-md bg-success px-3 py-1.5 text-sm text-white hover:bg-emerald-700"
             onClick={() => buildAnswerBook(docId)}
           >
             生成答案册 PDF
           </button>
           {answerPdf && (
             <a
-              className="rounded-md border border-emerald-300 px-3 py-1.5 text-sm text-emerald-700 hover:bg-emerald-50"
+              className="rounded-md border border-emerald-300 px-3 py-1.5 text-sm text-success hover:bg-emerald-50"
               href={`${(process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:8000/api").replace(/\/api$/, "")}${answerPdf}`}
               target="_blank"
               rel="noreferrer"
@@ -345,24 +345,24 @@ export default function DocumentsPage() {
           )}
           {bookId && (
             <a
-              className="rounded-md border border-blue-300 px-3 py-1.5 text-sm text-blue-700 hover:bg-blue-50"
+              className="rounded-md border border-blue-300 px-3 py-1.5 text-sm text-primary hover:bg-primary-soft"
               href={`/answer-books/${bookId}`}
             >
               逐题勾错题
             </a>
           )}
-          <span className="text-xs text-gray-400">把该文档的题目块结构化到上方审核区</span>
+          <span className="text-xs text-muted">把该文档的题目块结构化到上方审核区</span>
         </div>
       )}
 
       <div className="mt-4 flex gap-4">
         <div className="w-56 shrink-0 space-y-1">
-          <div className="text-xs font-medium text-gray-400">文档</div>
+          <div className="text-xs font-medium text-muted">文档</div>
           {docs.map((d) => (
             <div key={d.id} className="flex items-center gap-1">
               <button
                 className={`min-w-0 flex-1 truncate rounded px-2 py-1 text-left text-sm ${
-                  docId === d.id ? "bg-blue-50 text-blue-700" : "text-gray-600 hover:bg-gray-100"
+                  docId === d.id ? "bg-primary-soft text-primary" : "text-muted hover:bg-canvas"
                 }`}
                 onClick={() => loadChunks(d.id, d.title)}
                 title={Object.entries(d.composition ?? {})
@@ -370,7 +370,7 @@ export default function DocumentsPage() {
                   .join(" · ")}
               >
                 #{d.id} {d.title}
-                <span className="ml-1 text-[10px] text-gray-400">
+                <span className="ml-1 text-[10px] text-muted">
                   {Object.entries(d.composition ?? {})
                     .slice(0, 3)
                     .map(([k, v]) => `${TYPE_LABELS[k] ?? k}${v}`)
@@ -378,7 +378,7 @@ export default function DocumentsPage() {
                 </span>
               </button>
               <button
-                className="shrink-0 rounded px-1 text-xs text-red-400 hover:bg-red-50 hover:text-red-600"
+                className="shrink-0 rounded px-1 text-xs text-red-400 hover:bg-red-50 hover:text-danger"
                 title="删除资料"
                 onClick={() => removeDoc(d.id)}
               >
@@ -386,7 +386,7 @@ export default function DocumentsPage() {
               </button>
             </div>
           ))}
-          {docs.length === 0 && <p className="text-sm text-gray-400">暂无文档</p>}
+          {docs.length === 0 && <p className="text-sm text-muted">暂无文档</p>}
         </div>
 
         {pageBase && pageCount > 0 && (
@@ -414,7 +414,7 @@ export default function DocumentsPage() {
             <img
               src={`${pageBase}/p${String(page).padStart(3, "0")}.png`}
               alt={`第 ${page} 页`}
-              className="max-h-[75vh] w-full rounded border border-gray-200 bg-white object-contain"
+              className="max-h-[75vh] w-full rounded border border-line bg-surface object-contain"
             />
           </div>
         )}
@@ -423,13 +423,13 @@ export default function DocumentsPage() {
           {chunks.map((c) => (
             <div
               key={c.id}
-              className={`rounded-lg border bg-white p-3 ${
-                c.parent_id ? "ml-4 border-gray-100" : "border-gray-200"
+              className={`rounded-lg border bg-surface p-3 ${
+                c.parent_id ? "ml-4 border-line" : "border-line"
               }`}
             >
               <div className="mb-1 flex flex-wrap items-center gap-1 text-xs">
-                <span className="rounded bg-gray-100 px-1.5 py-0.5 text-gray-600">#{c.id}</span>
-                <span className="rounded bg-blue-50 px-1.5 py-0.5 text-blue-700">
+                <span className="rounded bg-canvas px-1.5 py-0.5 text-muted">#{c.id}</span>
+                <span className="rounded bg-primary-soft px-1.5 py-0.5 text-primary">
                   {TYPE_LABELS[c.primary_type ?? "other"] ?? c.primary_type}
                 </span>
                 {(c.tags ?? [])
@@ -439,7 +439,7 @@ export default function DocumentsPage() {
                       +{TYPE_LABELS[t] ?? t}
                     </span>
                   ))}
-                {c.heading && <span className="text-gray-400">{c.heading}</span>}
+                {c.heading && <span className="text-muted">{c.heading}</span>}
                 <span className="ml-auto flex gap-1">
                   <button
                     className="rounded bg-green-50 px-2 py-0.5 text-green-700 hover:bg-green-100"
@@ -448,19 +448,19 @@ export default function DocumentsPage() {
                     提策略
                   </button>
                   <button
-                    className="rounded bg-indigo-50 px-2 py-0.5 text-indigo-700 hover:bg-indigo-100"
+                    className="rounded bg-indigo-50 px-2 py-0.5 text-primary hover:bg-indigo-100"
                     onClick={() => extractKnowledge(c.id)}
                   >
                     提知识点
                   </button>
                 </span>
               </div>
-              <div className="line-clamp-4 text-sm text-gray-700">
+              <div className="line-clamp-4 text-sm text-ink">
                 <RichMath text={c.content} />
               </div>
             </div>
           ))}
-          {docId && chunks.length === 0 && <p className="text-sm text-gray-400">该文档暂无块</p>}
+          {docId && chunks.length === 0 && <p className="text-sm text-muted">该文档暂无块</p>}
         </div>
       </div>
     </div>

@@ -14,43 +14,43 @@ export function FloatingTasks() {
 
   return (
     <div className="fixed bottom-4 left-4 z-50 w-56">
-      <div className="overflow-hidden rounded-xl border border-gray-200 bg-white/95 shadow-2xl backdrop-blur">
+      <div className="overflow-hidden rounded-xl border border-line bg-surface/95 shadow-2xl backdrop-blur">
         <button
-          className="flex w-full items-center gap-2 px-4 py-3 text-left transition hover:bg-gray-50"
+          className="flex w-full items-center gap-2 px-4 py-3 text-left transition hover:bg-canvas"
           onClick={() => setOpen((v) => !v)}
         >
           <span className="relative flex h-2.5 w-2.5">
             {running.length > 0 && (
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-blue-400 opacity-75" />
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" />
             )}
             <span
               className={`relative inline-flex h-2.5 w-2.5 rounded-full ${
-                running.length > 0 ? "bg-blue-500" : "bg-green-500"
+                running.length > 0 ? "bg-primary-soft0" : "bg-green-500"
               }`}
             />
           </span>
           <span className="flex-1 text-sm font-medium">
             {running.length > 0 ? `${running.length} 个任务进行中` : "任务已完成"}
             {running.length > 0 && (
-              <span className="ml-2 font-normal text-gray-500">{avg}%</span>
+              <span className="ml-2 font-normal text-muted">{avg}%</span>
             )}
           </span>
-          <span className="text-xs text-gray-400">{open ? "收起" : "展开"}</span>
+          <span className="text-xs text-muted">{open ? "收起" : "展开"}</span>
         </button>
 
         {open && (
-          <div className="max-h-80 space-y-3 overflow-y-auto border-t border-gray-100 px-4 py-3">
+          <div className="max-h-80 space-y-3 overflow-y-auto border-t border-line px-4 py-3">
             {tasks.map((t) => (
               <div key={t.key}>
                 <div className="mb-1 flex items-center justify-between text-xs">
-                  <span className="font-medium text-gray-700">{t.label}</span>
+                  <span className="font-medium text-ink">{t.label}</span>
                   <span
                     className={
                       t.status === "running"
-                        ? "text-gray-500"
+                        ? "text-muted"
                         : t.status === "done"
-                          ? "text-green-600"
-                          : "text-red-600"
+                          ? "text-success"
+                          : "text-danger"
                     }
                   >
                     {t.status === "running"
@@ -60,25 +60,25 @@ export function FloatingTasks() {
                         : "失败"}
                   </span>
                 </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-gray-100">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-canvas">
                   <div
                     className={`h-full rounded-full transition-all duration-500 ${
                       t.status === "error"
                         ? "bg-red-500"
                         : t.status === "done"
                           ? "bg-green-500"
-                          : "bg-blue-500"
+                          : "bg-primary-soft0"
                     }`}
                     style={{ width: `${Math.max(2, t.progress)}%` }}
                   />
                 </div>
                 <div className="mt-1 flex items-center justify-between">
-                  <span className="truncate text-xs text-gray-400">
+                  <span className="truncate text-xs text-muted">
                     {t.status === "error" ? t.error : t.stage}
                   </span>
                   {t.status !== "running" && (
                     <button
-                      className="ml-2 shrink-0 text-xs text-gray-300 hover:text-gray-500"
+                      className="ml-2 shrink-0 text-xs text-muted hover:text-muted"
                       onClick={() => dismiss(t.key)}
                     >
                       ✕

@@ -104,11 +104,11 @@ export default function StrategiesPage() {
   return (
     <div className="max-w-4xl">
       <h1 className="text-2xl font-bold">策略库</h1>
-      <p className="mt-1 text-sm text-gray-500">从题目解析中提炼的解题策略，审核后入库。</p>
+      <p className="mt-1 text-sm text-muted">从题目解析中提炼的解题策略，审核后入库。</p>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <select
-          className="rounded-md border border-gray-300 px-2 py-1.5 text-sm"
+          className="rounded-md border border-line px-2 py-1.5 text-sm"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
         >
@@ -118,44 +118,44 @@ export default function StrategiesPage() {
           ))}
         </select>
         <button
-          className="rounded-md bg-indigo-600 px-3 py-1.5 text-sm text-white hover:bg-indigo-700 disabled:opacity-50"
+          className="rounded-md bg-primary px-3 py-1.5 text-sm text-white hover:bg-indigo-700 disabled:opacity-50"
           disabled={reviewingBatch}
           onClick={aiReviewAll}
         >
           {reviewingBatch ? "AI 审核中…" : "AI 审核待审核"}
         </button>
-        <span className="text-sm text-gray-500">共 {items.length} 条</span>
+        <span className="text-sm text-muted">共 {items.length} 条</span>
         {reviewingBatch && (
-          <span className="text-sm text-gray-500">{reviewStage} {reviewProgress}%</span>
+          <span className="text-sm text-muted">{reviewStage} {reviewProgress}%</span>
         )}
-        {reviewMsg && <span className="text-sm text-blue-700">{reviewMsg}</span>}
+        {reviewMsg && <span className="text-sm text-primary">{reviewMsg}</span>}
       </div>
 
-      {error && <p className="mt-3 rounded bg-red-50 p-2 text-sm text-red-600">{error}</p>}
+      {error && <p className="mt-3 rounded bg-red-50 p-2 text-sm text-danger">{error}</p>}
 
       <div className="mt-4 space-y-3">
         {items.map((t) => (
-          <div key={t.id} className="rounded-lg border border-gray-200 bg-white p-4">
+          <div key={t.id} className="rounded-lg border border-line bg-surface p-4">
             <div className="mb-2 flex flex-wrap items-center gap-2">
               <span className={`rounded px-2 py-0.5 text-xs ${statusCls(t.review_status)}`}>
                 {STATUS_LABELS[t.review_status] ?? t.review_status}
               </span>
               <span className="font-medium">{t.name}</span>
-              {t.category && <span className="text-xs text-gray-500">· {t.category}</span>}
+              {t.category && <span className="text-xs text-muted">· {t.category}</span>}
               <span
                 className={
                   t.level === "general"
-                    ? "rounded bg-blue-50 px-1.5 py-0.5 text-xs text-blue-700"
-                    : "rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500"
+                    ? "rounded bg-primary-soft px-1.5 py-0.5 text-xs text-primary"
+                    : "rounded bg-canvas px-1.5 py-0.5 text-xs text-muted"
                 }
               >
                 {t.level === "general" ? "通用" : "特定"}
               </span>
-              <span className="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500">
+              <span className="rounded bg-canvas px-1.5 py-0.5 text-xs text-muted">
                 v{t.version ?? 1}
               </span>
               {(t.evidence?.length ?? 0) > 0 && (
-                <span className="text-xs text-gray-500">
+                <span className="text-xs text-muted">
                   证据{" "}
                   {(t.evidence ?? []).reduce((s, e) => s + (e.weight || 0), 0).toFixed(1)}
                   （讲义 {(t.evidence ?? []).filter((e) => e.evidence_type === "lecture").length} ·
@@ -164,7 +164,7 @@ export default function StrategiesPage() {
               )}
               <div className="ml-auto flex gap-1">
                 <button
-                  className="rounded bg-indigo-50 px-2 py-1 text-xs text-indigo-700 hover:bg-indigo-100"
+                  className="rounded bg-indigo-50 px-2 py-1 text-xs text-primary hover:bg-indigo-100"
                   onClick={() => aiReviewOne(t.id)}
                 >
                   AI 审核
@@ -175,12 +175,12 @@ export default function StrategiesPage() {
                   </button>
                 )}
                 {t.review_status === "pending_review" && (
-                  <button className="rounded bg-blue-50 px-2 py-1 text-xs text-blue-700 hover:bg-blue-100" onClick={() => review(t.id, "pending_verification")}>
+                  <button className="rounded bg-primary-soft px-2 py-1 text-xs text-primary hover:bg-primary-soft" onClick={() => review(t.id, "pending_verification")}>
                     通过初审
                   </button>
                 )}
                 {t.review_status === "pending_verification" && (
-                  <button className="rounded bg-blue-50 px-2 py-1 text-xs text-blue-700 hover:bg-blue-100" onClick={() => review(t.id, "verified")}>
+                  <button className="rounded bg-primary-soft px-2 py-1 text-xs text-primary hover:bg-primary-soft" onClick={() => review(t.id, "verified")}>
                     标记已验证
                   </button>
                 )}
@@ -190,11 +190,11 @@ export default function StrategiesPage() {
                   </button>
                 )}
                 {t.review_status !== "rejected" && (
-                  <button className="rounded bg-red-50 px-2 py-1 text-xs text-red-600 hover:bg-red-100" onClick={() => review(t.id, "rejected")}>
+                  <button className="rounded bg-red-50 px-2 py-1 text-xs text-danger hover:bg-red-100" onClick={() => review(t.id, "rejected")}>
                     拒绝
                   </button>
                 )}
-                <button className="rounded px-2 py-1 text-xs text-gray-400 hover:bg-gray-100" onClick={() => remove(t.id)}>
+                <button className="rounded px-2 py-1 text-xs text-muted hover:bg-canvas" onClick={() => remove(t.id)}>
                   删除
                 </button>
               </div>
@@ -208,7 +208,7 @@ export default function StrategiesPage() {
             </dl>
           </div>
         ))}
-        {items.length === 0 && <p className="text-sm text-gray-400">暂无策略</p>}
+        {items.length === 0 && <p className="text-sm text-muted">暂无策略</p>}
       </div>
     </div>
   );
@@ -219,9 +219,9 @@ function statusCls(status: string) {
     case "approved":
       return "bg-green-100 text-green-700";
     case "verified":
-      return "bg-blue-100 text-blue-700";
+      return "bg-primary-soft text-primary";
     case "rejected":
-      return "bg-red-100 text-red-600";
+      return "bg-red-100 text-danger";
     default:
       return "bg-yellow-100 text-yellow-700";
   }
@@ -231,8 +231,8 @@ function Field({ label, value }: { label: string; value?: string | null }) {
   if (!value) return null;
   return (
     <div className="flex gap-2">
-      <dt className="w-16 shrink-0 text-gray-400">{label}</dt>
-      <dd className="text-gray-700">{value}</dd>
+      <dt className="w-16 shrink-0 text-muted">{label}</dt>
+      <dd className="text-ink">{value}</dd>
     </div>
   );
 }

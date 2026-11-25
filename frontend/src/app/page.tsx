@@ -18,22 +18,22 @@ export default function DashboardPage() {
   return (
     <div>
       <h1 className="text-2xl font-bold">Dashboard</h1>
-      <p className="mt-1 text-sm text-gray-500">个人考研数学 AI 学习系统 · 第一阶段</p>
+      <p className="mt-1 text-sm text-muted">个人考研数学 AI 学习系统 · 第一阶段</p>
 
-      {error && <p className="mt-4 rounded bg-red-50 p-3 text-sm text-red-600">{error}</p>}
+      {error && <p className="mt-4 rounded bg-red-50 p-3 text-sm text-danger">{error}</p>}
 
       <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <div className="rounded-lg border border-gray-200 bg-white p-5">
-          <div className="text-sm text-gray-500">题库总量</div>
+        <div className="rounded-lg border border-line bg-surface p-5">
+          <div className="text-sm text-muted">题库总量</div>
           <div className="mt-1 text-3xl font-bold">{total ?? "—"}</div>
         </div>
-        <div className="rounded-lg border border-gray-200 bg-white p-5">
-          <div className="text-sm text-gray-500">错题 / 训练 / 相似题</div>
-          <div className="mt-1 text-sm text-gray-400">后续阶段启用</div>
+        <div className="rounded-lg border border-line bg-surface p-5">
+          <div className="text-sm text-muted">错题 / 训练 / 相似题</div>
+          <div className="mt-1 text-sm text-muted">后续阶段启用</div>
         </div>
-        <div className="rounded-lg border border-gray-200 bg-white p-5">
-          <div className="text-sm text-gray-500">快速开始</div>
-          <Link href="/problems/new" className="mt-2 inline-block text-sm font-medium text-blue-600 hover:underline">
+        <div className="rounded-lg border border-line bg-surface p-5">
+          <div className="text-sm text-muted">快速开始</div>
+          <Link href="/problems/new" className="mt-2 inline-block text-sm font-medium text-primary hover:underline">
             新建一道题 →
           </Link>
         </div>
