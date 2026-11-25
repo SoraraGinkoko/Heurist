@@ -49,7 +49,8 @@ async def find_bank_match(
     db: AsyncSession, problem: Problem, max_hamming: int = 10
 ) -> Problem | None:
     """在题库里找同一道题（排除自己）。"""
-    exclude = {problem.id} if problem.id is not None else None`n    return await find_bank_match_by_content(db, problem.content, exclude, max_hamming)
+    exclude = {problem.id} if problem.id is not None else None
+    return await find_bank_match_by_content(db, problem.content, exclude, max_hamming)
 
 
 async def resolve_answer(db: AsyncSession, problem: Problem) -> dict:
