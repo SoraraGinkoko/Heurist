@@ -6,7 +6,7 @@ import { TaskProvider } from "@/components/TaskProvider";
 import { FloatingTasks } from "@/components/FloatingTasks";
 
 export const metadata: Metadata = {
-  title: "MathPilot",
+  title: "Heurist",
   description: "个人考研数学 AI 学习系统",
 };
 

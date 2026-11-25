@@ -1,4 +1,4 @@
-# MathPilot
+# Heurist
 
 个人考研数学 AI 学习与解题系统（本地运行，单用户）。
 
@@ -57,7 +57,7 @@ npm run dev
 ## 目录结构
 
 ```
-MyMathPilot/
+MyHeurist/
 ├── backend/
 │   ├── app/
 │   │   ├── main.py            # FastAPI 入口
@@ -90,5 +90,5 @@ MyMathPilot/
 ## 切换到 PostgreSQL + pgvector（可选）
 
 1. `docker compose up -d db`
-2. 在 `backend/.env` 设置 `DATABASE_URL=postgresql+asyncpg://mathpilot:mathpilot@localhost:5432/mathpilot`
+2. 在 `backend/.env` 设置 `DATABASE_URL=postgresql+asyncpg://heurist:heurist@localhost:5432/heurist`
 3. 重新 `alembic upgrade head`

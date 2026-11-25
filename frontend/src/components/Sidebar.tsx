@@ -21,7 +21,7 @@ export function Sidebar() {
   return (
     <aside className="w-56 shrink-0 border-r border-gray-200 bg-white">
       <div className="border-b border-gray-100 px-5 py-4">
-        <div className="text-lg font-bold text-gray-900">MathPilot</div>
+        <div className="text-lg font-bold text-gray-900">Heurist</div>
         <div className="text-xs text-gray-500">考研数学 · 数学二</div>
       </div>
       <nav className="flex flex-col gap-1 p-2">

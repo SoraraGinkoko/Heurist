@@ -1,22 +1,22 @@
 services:
   db:
     image: pgvector/pgvector:pg16
-    container_name: mathpilot-db
+    container_name: heurist-db
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-mathpilot}
-      POSTGRES_USER: ${POSTGRES_USER:-mathpilot}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mathpilot}
+      POSTGRES_DB: ${POSTGRES_DB:-heurist}
+      POSTGRES_USER: ${POSTGRES_USER:-heurist}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-heurist}
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
-      - mathpilot_pgdata:/var/lib/postgresql/data
+      - heurist_pgdata:/var/lib/postgresql/data
       - ./docker/initdb:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mathpilot} -d ${POSTGRES_DB:-mathpilot}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-heurist} -d ${POSTGRES_DB:-heurist}"]
       interval: 5s
       timeout: 5s
       retries: 10
 
 volumes:
-  mathpilot_pgdata:
+  heurist_pgdata:

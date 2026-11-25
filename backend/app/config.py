@@ -6,10 +6,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
-    app_name: str = "MathPilot"
+    app_name: str = "Heurist"
     # 第一阶段默认 SQLite；切换到 Postgres+pgvector 时设置 DATABASE_URL 即可，例如：
-    #   postgresql+asyncpg://mathpilot:mathpilot@localhost:5432/mathpilot
-    database_url: str = "sqlite+aiosqlite:///./mathpilot.db"
+    #   postgresql+asyncpg://heurist:heurist@localhost:5432/heurist
+    database_url: str = "sqlite+aiosqlite:///./heurist.db"
     cors_origins: str = "http://localhost:3000"
 
     # AI 模型（OpenAI 兼容协议；默认 DeepSeek，可换供应商只改这几项）
