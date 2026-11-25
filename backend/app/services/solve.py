@@ -9,12 +9,7 @@ from sqlalchemy.orm import selectinload
 from app.models import Problem, Technique
 from app.models.solve import SolveRecord
 from app.services.llm import chat_json
-from app.services.prompt import (
-    SOLVE_PARSE_PROMPT,
-    SOLVE_PROMPT,
-    build_solve_parse_user_prompt,
-    build_solve_user_prompt,
-)
+from app.services.prompt import SOLVE_PROMPT, build_solve_user_prompt
 
 logger = logging.getLogger("solve")
 
@@ -73,18 +68,6 @@ def _brief(t: Technique) -> dict:
         "core_strategy": t.core_strategy,
         "steps": t.steps,
     }
-
-
-async def parse_expression(content: str) -> dict:
-    """第一段：把表达式用更明确的括号重写，确定作用范围。"""
-    data = await chat_json(
-        [
-            {"role": "system", "content": SOLVE_PARSE_PROMPT},
-            {"role": "user", "content": build_solve_parse_user_prompt(content)},
-        ],
-        purpose="parse",
-    )
-    return data if isinstance(data, dict) else {}
 
 
 async def solve_problem(db: AsyncSession, problem: Problem) -> dict:

@@ -18,7 +18,6 @@ from app.services.prompt import SOLVE_PROMPT, build_solve_user_prompt  # noqa: E
 from app.services.solve import (  # noqa: E402
     _brief,
     normalize_exponent_scope,
-    parse_expression,
     retrieve_strategies,
 )
 

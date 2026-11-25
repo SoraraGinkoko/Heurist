@@ -17,6 +17,7 @@ venv/
 .cache/
 tmp-mineru/
 backend/tmp*/
+backend/pip*/
 tmp-mineru/
 *.egg-info/
 .pytest_cache/

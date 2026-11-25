@@ -384,20 +384,6 @@ def build_strategy_user_prompt(
 """
 
 
-SOLVE_PARSE_PROMPT = r"""你是一名考研数学教研员。请把下面题目的**数学表达式**用更明确的括号重写一遍（LaTeX）。
-
-重点判断：
-- 指数、对数、三角/反三角函数符号的**作用范围**（如 `\ln\left[X\right]^{n}` 是 $\ln(X^{n})$ 还是 $(\ln X)^{n}$）；
-- 分式、根号、括号的层级。
-
-只输出 JSON。
-{"parsed": "重写后的题目（保留题面文字，表达式用明确括号）", "note": "作用范围说明"}"""
-
-
-def build_solve_parse_user_prompt(content: str) -> str:
-    return f"【题目】\n{content}"
-
-
 SOLVE_PROMPT = r"""你是一名考研数学解题助教。下面给出题目（已用明确括号重写），以及从策略库检索到的【候选策略】。
 
 ## 要求
