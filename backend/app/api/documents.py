@@ -424,7 +424,7 @@ async def _run_answer_book(task_id: str, document_id: int) -> None:
                         unique[dup] = (nrm, p0)
                     continue
                 unique.append((nrm, p0))
-            kept = sorted((x[1] for x in unique), key=lambda x: x.id)
+            kept = sorted((x[1] for x in unique), key=lambda x: (x.seq is None, x.seq or 0, x.id))
             total = len(kept)
             task["total"] = total
             entries: list[dict] = []

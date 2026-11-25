@@ -34,6 +34,7 @@ class ProblemBase(BaseModel):
     source_name: str | None = None
     pdf_file: str | None = None
     page_number: int | None = None
+    seq: int | None = None
     answer: str | None = None
     analysis: str | None = None
     review_status: str = "draft"
@@ -57,6 +58,7 @@ class ProblemUpdate(BaseModel):
     source_name: str | None = None
     pdf_file: str | None = None
     page_number: int | None = None
+    seq: int | None = None
     answer: str | None = None
     analysis: str | None = None
     review_status: str | None = None

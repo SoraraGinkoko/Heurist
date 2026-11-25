@@ -26,6 +26,8 @@ class Problem(Base):
     source_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
     pdf_file: Mapped[str | None] = mapped_column(String(255), nullable=True)
     page_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # 卷内顺序（导入时按审核区顺序写入，答案册按它排序）
+    seq: Mapped[int | None] = mapped_column(Integer, nullable=True)
     answer: Mapped[str | None] = mapped_column(Text, nullable=True)
     analysis: Mapped[str | None] = mapped_column(Text, nullable=True)
     review_status: Mapped[str] = mapped_column(String(20), default="draft")

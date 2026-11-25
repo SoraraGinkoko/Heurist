@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pymupdf
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
@@ -253,26 +253,30 @@ async def commit(req: ImportCommitRequest, db: AsyncSession = Depends(get_db)):
     qt_map = {t.name: t.id for t in (await db.scalars(select(QuestionType))).all()}
     chapter_map = {c.name: c for c in (await db.scalars(select(Chapter))).all()}
 
-    # 同一来源已入库的题：重复「确认入库」时跳过，不再产生重复
-    existing_keys: set[str] = set()
+    # 同一来源已入库的题：重复「确认入库」时跳过，但补上卷内序号（seq）
+    existing: dict[str, int] = {}
     if req.source_name:
         rows = (
-            await db.scalars(select(Problem.content).where(Problem.source_name == req.source_name))
+            await db.execute(
+                select(Problem.id, Problem.content).where(Problem.source_name == req.source_name)
+            )
         ).all()
-        existing_keys = {normalize(c) for c in rows if c}
+        existing = {normalize(c or ""): pid for pid, c in rows}
 
     created = 0
     skipped = 0
     created_ids: list[int] = []
-    for item in req.problems:
+    for idx, item in enumerate(req.problems, 1):
         if not _is_valid_content(item.content):
             skipped += 1
             continue
         key = normalize(item.content)
-        if key and key in existing_keys:
+        if key and key in existing:
+            dup_id = existing[key]
+            if dup_id > 0:
+                await db.execute(update(Problem).where(Problem.id == dup_id).values(seq=idx))
             skipped += 1
             continue
-        existing_keys.add(key)
         try:
             data = ProblemCreate(
                 content=item.content,
@@ -282,6 +286,7 @@ async def commit(req: ImportCommitRequest, db: AsyncSession = Depends(get_db)):
                 source_name=req.source_name,
                 pdf_file=req.pdf_file,
                 page_number=item.source_page,
+                seq=idx,
                 review_status="pending",
                 solution_source="source",
                 subject_id=(
@@ -303,6 +308,7 @@ async def commit(req: ImportCommitRequest, db: AsyncSession = Depends(get_db)):
                 ],
             )
             problem = await create_problem(db, data)
+            existing[key] = problem.id
             created_ids.append(problem.id)
             created += 1
         except Exception:  # noqa: BLE001
