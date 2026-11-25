@@ -247,9 +247,19 @@ def _is_valid_content(content: str) -> bool:
 
 @router.post("/commit")
 async def commit(req: ImportCommitRequest, db: AsyncSession = Depends(get_db)):
+    from app.services.dedup import normalize
+
     kp_map = {k.name: k.id for k in (await db.scalars(select(KnowledgePoint))).all()}
     qt_map = {t.name: t.id for t in (await db.scalars(select(QuestionType))).all()}
     chapter_map = {c.name: c for c in (await db.scalars(select(Chapter))).all()}
+
+    # 同一来源已入库的题：重复「确认入库」时跳过，不再产生重复
+    existing_keys: set[str] = set()
+    if req.source_name:
+        rows = (
+            await db.scalars(select(Problem.content).where(Problem.source_name == req.source_name))
+        ).all()
+        existing_keys = {normalize(c) for c in rows if c}
 
     created = 0
     skipped = 0
@@ -258,6 +268,11 @@ async def commit(req: ImportCommitRequest, db: AsyncSession = Depends(get_db)):
         if not _is_valid_content(item.content):
             skipped += 1
             continue
+        key = normalize(item.content)
+        if key and key in existing_keys:
+            skipped += 1
+            continue
+        existing_keys.add(key)
         try:
             data = ProblemCreate(
                 content=item.content,
