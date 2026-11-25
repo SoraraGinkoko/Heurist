@@ -127,7 +127,7 @@ def rich(text: str | None) -> str:
     out: list[str] = []
     pos = 0
     for m in _INLINE.finditer(text):
-        out.append(html.escape(text[pos : m.start()]))
+        out.append(html.escape(text[pos : m.start()].replace("\\_", "_")))
         latex = m.group(1) or m.group(2) or m.group(3) or m.group(4) or ""
         img = _math_img(latex)
         if img:
@@ -135,7 +135,7 @@ def rich(text: str | None) -> str:
         else:
             out.append(html.escape(_fallback(latex)))
         pos = m.end()
-    out.append(html.escape(text[pos:]))
+    out.append(html.escape(text[pos:].replace("\\_", "_")))
     return "".join(out)
 
 
