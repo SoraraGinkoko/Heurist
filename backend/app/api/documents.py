@@ -159,11 +159,26 @@ async def _run_extract_problems(document_id: int, task_id: str) -> None:
                 problems.append(p)
             lecture.extend(data.get("lecture", []))
 
+        # 识别时直接查重题库：有同题就关联现有题目（linked_problem_id），无需重新入库
+        linked = 0
+        async with SessionLocal() as db:
+            from app.services.answer_resolve import find_bank_match_by_content
+
+            doc = await db.get(Document, document_id)
+            for p in problems:
+                match = await find_bank_match_by_content(db, str(p.get("content", "")))
+                if match is not None:
+                    p["linked_problem_id"] = match.id
+                    linked += 1
+            if doc is not None:
+                doc.problems_json = problems
+                await db.commit()
+
         task["problems"] = problems
         task["lecture"] = lecture
         task["status"] = "done"
         task["progress"] = 100
-        task["stage"] = f"完成（{len(problems)} 题，{len(lecture)} 条讲义）"
+        task["stage"] = f"完成（{len(problems)} 题，{linked} 题命中题库，{len(lecture)} 条讲义）"
     except Exception as e:  # noqa: BLE001
         logger.exception("文档智能抽取失败")
         task["status"] = "error"
@@ -390,61 +405,85 @@ async def _run_answer_book(task_id: str, document_id: int) -> None:
     task = _DOC_TASKS[task_id]
     try:
         from app.services import problems as problem_service
-        from app.services.answer_resolve import resolve_answer
-        from app.services.dedup import hamming, normalize, simhash
+        from app.services.answer_resolve import find_bank_match_by_content
         from app.services.pdf_book import build_answer_book
+        from app.services.solve import solve_problem
 
         async with SessionLocal() as db:
             doc = await db.get(Document, document_id)
             if doc is None:
                 raise ValueError("文档不存在")
-            problem_ids = list(
-                (
-                    await db.scalars(
-                        select(Problem.id)
-                        .where(Problem.source_name == doc.source_name)
-                        .order_by(Problem.id)
-                    )
-                ).all()
-            )
-            # 去重：重复「确认入库」会存多份；按归一化内容包含关系判重，保留最新（id 大）
-            unique = []
-            for pid in problem_ids:
-                p0 = await problem_service.get_problem(db, pid)
-                if p0 is None:
-                    continue
-                nrm = normalize(p0.content or "")
-                dup = None
-                for i, (onrm, _) in enumerate(unique):
-                    if nrm and (nrm in onrm or onrm in nrm or hamming(simhash(nrm), simhash(onrm)) <= 10):
-                        dup = i
-                        break
-                if dup is not None:
-                    if p0.id > unique[dup][1].id:
-                        unique[dup] = (nrm, p0)
-                    continue
-                unique.append((nrm, p0))
-            kept = sorted((x[1] for x in unique), key=lambda x: (x.seq is None, x.seq or 0, x.id))
-            total = len(kept)
+
+            # 直接读「提取结果」生成答案册，无需先入库；每题查重题库，命中就用题库答案
+            problems = list(doc.problems_json or [])
+            if not problems:
+                pids = list(
+                    (
+                        await db.scalars(
+                            select(Problem.id)
+                            .where(Problem.source_name == doc.source_name)
+                            .order_by(Problem.id)
+                        )
+                    ).all()
+                )
+                for pid in pids:
+                    p0 = await problem_service.get_problem(db, pid)
+                    if p0 is not None:
+                        problems.append(
+                            {
+                                "content": p0.content,
+                                "answer": p0.answer,
+                                "analysis": p0.analysis,
+                                "linked_problem_id": p0.id,
+                            }
+                        )
+
+            total = len(problems)
             task["total"] = total
             entries: list[dict] = []
-            for i, p in enumerate(kept, 1):
+            for i, p in enumerate(problems, 1):
                 task["stage"] = f"解析第 {i}/{total} 题"
                 task["progress"] = int(100 * (i - 1) / max(1, total))
-                r = await resolve_answer(db, p)
+                content = p.get("content") or ""
+                answer = p.get("answer")
+                analysis = p.get("analysis")
+                linked_id = p.get("linked_problem_id")
+                matched_id = None
+                source = "ai"
+
+                if answer and str(answer).strip():
+                    source = "problem"
+                else:
+                    bp = None
+                    if linked_id:
+                        bp = await db.get(Problem, linked_id)
+                    if bp is None or not (bp.answer and bp.answer.strip()):
+                        bp = await find_bank_match_by_content(db, content)
+                    if bp is not None and bp.answer and bp.answer.strip():
+                        answer, analysis, source, matched_id = bp.answer, bp.analysis, "bank", bp.id
+                    else:
+                        tmp = Problem(
+                            content=content,
+                            answer=answer,
+                            analysis=analysis,
+                            source_name=doc.source_name,
+                        )
+                        solved = await solve_problem(db, tmp)
+                        answer, analysis, source = solved.get("answer"), solved.get("steps"), "ai"
+
                 label = {
-                    "problem": "题库（原题答案）",
-                    "bank": f"题库（同题 #{r.get('matched_id')}）",
+                    "problem": "原题答案",
+                    "bank": f"题库 #{matched_id or linked_id}",
                     "ai": "AI 策略解",
-                }.get(r.get("source"), str(r.get("source")))
+                }.get(source, str(source))
                 entries.append(
                     {
                         "index": i,
-                        "problem_id": p.id,
-                        "content": p.content,
-                        "answer": r.get("answer"),
-                        "analysis": r.get("analysis"),
-                        "source": r.get("source"),
+                        "problem_id": linked_id or matched_id,
+                        "content": content,
+                        "answer": answer,
+                        "analysis": analysis,
+                        "source": source,
                         "source_label": label,
                     }
                 )

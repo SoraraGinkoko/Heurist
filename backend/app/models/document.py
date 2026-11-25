@@ -19,6 +19,8 @@ class Document(Base):
     source_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
     # 渲染出的原页 PNG 数量（用于资料页对照）
     page_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # 最近一次提取出的题目（含查重关联 linked_problem_id），答案册直接读它，无需先入库
+    problems_json: Mapped[list | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     chunks: Mapped[list["DocumentChunk"]] = relationship(

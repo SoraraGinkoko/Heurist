@@ -11,18 +11,22 @@ from app.services.solve import solve_problem
 logger = logging.getLogger("answers")
 
 
-async def find_bank_match(
-    db: AsyncSession, problem: Problem, max_hamming: int = 10
+async def find_bank_match_by_content(
+    db: AsyncSession,
+    content: str,
+    exclude_ids: set[int] | None = None,
+    max_hamming: int = 10,
 ) -> Problem | None:
-    """在题库里找同一道题（排除自己）：优先有答案的，其次最相似的。"""
-    target = normalize(problem.content)
+    """按题干内容在题库里找同题：优先有答案的，其次最相似的。"""
+    target = normalize(content)
     if not target:
         return None
     target_hash = simhash(target)
 
-    candidates = list(
-        (await db.scalars(select(Problem).where(Problem.id != problem.id))).all()
-    )
+    q = select(Problem)
+    if exclude_ids:
+        q = q.where(Problem.id.notin_(exclude_ids))
+    candidates = list((await db.scalars(q)).all())
 
     scored: list[tuple[int, int, Problem]] = []
     for c in candidates:
@@ -39,6 +43,13 @@ async def find_bank_match(
 
     scored.sort(key=lambda x: (x[0], x[1]))
     return scored[0][2] if scored else None
+
+
+async def find_bank_match(
+    db: AsyncSession, problem: Problem, max_hamming: int = 10
+) -> Problem | None:
+    """在题库里找同一道题（排除自己）。"""
+    exclude = {problem.id} if problem.id is not None else None`n    return await find_bank_match_by_content(db, problem.content, exclude, max_hamming)
 
 
 async def resolve_answer(db: AsyncSession, problem: Problem) -> dict:

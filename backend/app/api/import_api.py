@@ -247,34 +247,30 @@ def _is_valid_content(content: str) -> bool:
 
 @router.post("/commit")
 async def commit(req: ImportCommitRequest, db: AsyncSession = Depends(get_db)):
+    from app.services.answer_resolve import find_bank_match_by_content
     from app.services.dedup import normalize
 
     kp_map = {k.name: k.id for k in (await db.scalars(select(KnowledgePoint))).all()}
     qt_map = {t.name: t.id for t in (await db.scalars(select(QuestionType))).all()}
     chapter_map = {c.name: c for c in (await db.scalars(select(Chapter))).all()}
 
-    # 同一来源已入库的题：重复「确认入库」时跳过，但补上卷内序号（seq）
-    existing: dict[str, int] = {}
-    if req.source_name:
-        rows = (
-            await db.execute(
-                select(Problem.id, Problem.content).where(Problem.source_name == req.source_name)
-            )
-        ).all()
-        existing = {normalize(c or ""): pid for pid, c in rows}
-
+    # 查重题库：有同题直接关联（跳过），不再重复入库；只新建题库里没有的
     created = 0
     skipped = 0
+    linked = 0
     created_ids: list[int] = []
+    created_keys: set[str] = set()
     for idx, item in enumerate(req.problems, 1):
         if not _is_valid_content(item.content):
             skipped += 1
             continue
         key = normalize(item.content)
-        if key and key in existing:
-            dup_id = existing[key]
-            if dup_id > 0:
-                await db.execute(update(Problem).where(Problem.id == dup_id).values(seq=idx))
+        if key in created_keys:
+            skipped += 1
+            continue
+        match = await find_bank_match_by_content(db, item.content)
+        if match is not None:
+            linked += 1
             skipped += 1
             continue
         try:
@@ -308,11 +304,11 @@ async def commit(req: ImportCommitRequest, db: AsyncSession = Depends(get_db)):
                 ],
             )
             problem = await create_problem(db, data)
-            existing[key] = problem.id
+            created_keys.add(key)
             created_ids.append(problem.id)
             created += 1
         except Exception:  # noqa: BLE001
             logger.exception("导入单题失败")
             skipped += 1
 
-    return {"created": created, "skipped": skipped, "problem_ids": created_ids}
+    return {"created": created, "skipped": skipped, "linked": linked, "problem_ids": created_ids}

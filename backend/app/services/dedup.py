@@ -21,7 +21,7 @@ _LATEX_FORMAT = re.compile(
 _WHITESPACE = re.compile(r"\s+")
 # 中英文标点与括号（括号本身不携带数学含义，统一去掉）
 _PUNCT = re.compile(r"[，。、；：！？（）()\[\]【】{}“”‘’\"'·,.;:!?\-—_|/\\]")
-_FULLWIDTH = str.maketrans("０１２３４５６７８９", "0123456789")
+_FULLWIDTH = str.maketrans("０１２３４５６７８９＿　", "0123456789_ ")
 # 等价写法归一化：让同一道题的不同 LaTeX 写法落到同一结果
 _CANON = [
     ("\\leq", ""), ("\\le", ""), ("\\geq", ""), ("\\ge", ""), ("\\neq", ""), ("\\ne", ""),
