@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
-from app.models import Chapter, KnowledgePoint, QuestionType
+from app.models import Chapter, KnowledgePoint, Problem, QuestionType
 from app.schemas.import_ import ImportCommitRequest
 from app.schemas.problem import ProblemCreate, SolutionIn
 from app.services.import_pipeline import analyze_markdown, analyze_pdf, flatten
