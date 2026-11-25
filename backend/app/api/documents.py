@@ -124,7 +124,12 @@ async def _run_extract_problems(document_id: int, task_id: str) -> None:
                 ).all()
             )
             problem_chunks = [
-                c for c in chunks if c.primary_type == "problem" or "problem" in (c.tags or [])
+                c
+                for c in chunks
+                if c.primary_type == "problem"
+                or "problem" in (c.tags or [])
+                # 结构信号：隐式分节给出的「第 N 题」标题，比关键词可靠
+                or ((c.heading or "").startswith("第") and "题" in (c.heading or ""))
             ]
             if not problem_chunks:
                 # 没识别出题目块（例如原文没有题号）时，用全部内容让模型自己找边界
