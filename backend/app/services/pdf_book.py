@@ -18,7 +18,7 @@ _MATH_CACHE: dict[tuple[str, int], str | None] = {}
 # 中文字体：直接用 Windows 自带 SimHei（Story 的 archive 解析目录）
 _FONT_DIR = "C:/Windows/Fonts"
 
-_INLINE = re.compile(r"\$\$(.+?)\$\$|\$(.+?)\$", re.S)
+_INLINE = re.compile(r"\$\$(.+?)\$\$|\\\[(.+?)\\\]|\$(.+?)\$|\\\((.+?)\\\)", re.S)
 
 CSS = """
 @font-face { font-family: "cjk"; src: url("simhei.ttf"); }
@@ -123,8 +123,7 @@ def rich(text: str | None) -> str:
     pos = 0
     for m in _INLINE.finditer(text):
         out.append(html.escape(text[pos : m.start()]))
-        display, inline = m.group(1), m.group(2)
-        latex = display if display is not None else inline
+        latex = m.group(1) or m.group(2) or m.group(3) or m.group(4) or ""
         img = _math_img(latex)
         if img:
             out.append(img)

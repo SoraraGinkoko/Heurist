@@ -1,6 +1,7 @@
-"""MinerU 提取封装：调用 `.venv-mineru` 里的 mineru-kit 把 PDF 解析为 Markdown。
+﻿"""MinerU 提取封装：调用 .venv-mineru 把 PDF 解析为 Markdown。
 
-MinerU 用多进程 + 命名管道，**必须在无沙箱的普通终端里运行**（DSH 沙箱会拦截）。
+MinerU 用多进程 + 命名管道，必须在无沙箱的普通终端里运行（DSH 沙箱会拦截）。
+目录改名后 .exe 启动器会失效，因此优先用 venv 的 python 直接调模块。
 """
 import logging
 import os
@@ -12,28 +13,35 @@ from pathlib import Path
 logger = logging.getLogger("mineru")
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
-
-
-def _mineru_bin() -> str:
-    exe = BACKEND_DIR / ".venv-mineru" / "Scripts" / "mineru-kit.exe"
-    if exe.exists():
-        return str(exe)
-    # 兜底：在 PATH 里找
-    found = shutil.which("mineru-kit")
-    return found or ""
+_VENV = BACKEND_DIR / ".venv-mineru" / "Scripts"
+_PY = _VENV / "python.exe"
+_EXE = _VENV / "mineru-kit.exe"
+_BOOT = "import sys; from mineru.kit.main import main; sys.exit(main())"
 
 
 def mineru_available() -> bool:
-    return bool(_mineru_bin())
+    return _PY.exists() or _EXE.exists() or bool(shutil.which("mineru-kit"))
+
+
+def _base_cmd() -> list[str]:
+    if _PY.exists():
+        return [str(_PY), "-c", _BOOT]
+    if _EXE.exists():
+        return [str(_EXE)]
+    found = shutil.which("mineru-kit")
+    if not found:
+        raise RuntimeError("MinerU 未安装（未找到 .venv-mineru）")
+    return [found]
 
 
 def extract_markdown(pdf_path: str, tier: str = "standard", timeout: int = 1800) -> str:
     """调用 MinerU 解析 PDF，返回生成的 Markdown 文本。"""
-    exe = _mineru_bin()
-    if not exe:
-        raise RuntimeError("MinerU 未安装（未找到 .venv-mineru/Scripts/mineru-kit.exe）")
+    base = _base_cmd()
 
-    out_dir = Path(tempfile.mkdtemp(prefix="mineru-out-", dir=str(BACKEND_DIR / "tmp-mineru")))
+    tmp_root = BACKEND_DIR / "tmp-mineru"
+    tmp_root.mkdir(parents=True, exist_ok=True)
+    out_dir = Path(tempfile.mkdtemp(prefix="mineru-out-", dir=str(tmp_root)))
+
     env = {
         **os.environ,
         "PYTHONIOENCODING": "utf-8",
@@ -42,11 +50,11 @@ def extract_markdown(pdf_path: str, tier: str = "standard", timeout: int = 1800)
         "MINERU_MODEL_SOURCE": "modelscope",
         "MODELSCOPE_CACHE": str(BACKEND_DIR / ".modelscope-cache"),
     }
-    (BACKEND_DIR / "tmp-mineru").mkdir(parents=True, exist_ok=True)
 
+    cmd = base + ["parse", pdf_path, "--output", str(out_dir), "--format", "markdown", "--tier", tier]
     logger.info("MinerU 解析开始: %s (tier=%s)", pdf_path, tier)
     proc = subprocess.run(
-        [exe, "parse", pdf_path, "--output", str(out_dir), "--format", "markdown", "--tier", tier],
+        cmd,
         capture_output=True,
         text=True,
         encoding="utf-8",
