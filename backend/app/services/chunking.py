@@ -8,7 +8,7 @@ import re
 
 _HEADING = re.compile(r"^(#{1,4})\s*(.+?)\s*$")
 # 隐式分节：**1 .** / **43.** / **4 4 .**
-_IMPLICIT = re.compile(r"^\*\*\s*(\d+(?:\s+\d+)*)\s*[.．、]")
+_IMPLICIT = re.compile(r"^(?:\*\*\s*)?(\d{1,3}(?:\s+\d{1,3})*)\s*[.．、](?!\d)")
 
 # 顺序即优先级：命中越靠前越可能是主类型（MULTILINE 让 ^ 匹配每一行）
 _TYPE_RULES: list[tuple[str, re.Pattern[str]]] = [
