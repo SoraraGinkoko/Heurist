@@ -416,3 +416,45 @@ def build_solve_user_prompt(content: str, strategies: list[dict]) -> str:
 【候选策略】
 {text}
 """
+
+UNIFIED_EXTRACT_PROMPT = r"""你是一名考研数学教研专家。下面给出一段资料文本，可能混合了题目、讲义方法、定义、定理、公式、解析等。
+
+## 任务
+逐段判断并抽取，不要漏、不要合并、不要编造。
+
+### problems（题目）
+- content：题干本身（LaTeX），去掉题号、分值、页眉页脚
+- answer：答案（LaTeX）或 null
+- analysis：解析/解答过程（LaTeX）或 null
+- difficulty：1–5 整数
+- knowledge_points：从【候选知识点】选（可空数组）
+- question_types：从【候选题型】选（可空数组）
+- chapter：从【可选章节】选（可空）
+
+### lecture（讲义内容）
+- kind：method | definition | theorem | formula | common_form | note
+- knowledge_point：所属知识点名（可空）
+- content：内容本身（LaTeX）
+
+## 要求
+- 页眉/页脚/分值/版权/网址 等噪声直接丢弃，不要输出。
+- 公式用 LaTeX；只输出 JSON。
+
+## 输出
+{"problems": [{"content": "...", "answer": null, "analysis": null, "difficulty": 3, "knowledge_points": [], "question_types": [], "chapter": null}],
+ "lecture": [{"kind": "method", "knowledge_point": "...", "content": "..."}]}"""
+
+
+def build_unified_user_prompt(
+    text: str, kp_names: list[str], qt_names: list[str], chapter_names: list[str]
+) -> str:
+    kp = "、".join(kp_names) if kp_names else "（无）"
+    qt = "、".join(qt_names) if qt_names else "（无）"
+    chap = "、".join(chapter_names) if chapter_names else "（无）"
+    return f"""【候选知识点】{kp}
+【候选题型】{qt}
+【可选章节】{chap}
+
+【资料文本】
+{text}
+"""

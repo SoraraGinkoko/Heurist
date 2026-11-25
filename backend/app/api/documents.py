@@ -111,7 +111,8 @@ async def list_chunks(document_id: int, db: AsyncSession = Depends(get_db)):
 async def _run_extract_problems(document_id: int, task_id: str) -> None:
     task = _DOC_TASKS[task_id]
     try:
-        from app.services.import_pipeline import analyze_markdown
+        from app.services.dedup import normalize
+        from app.services.unified_extract import extract_window, split_windows
 
         async with SessionLocal() as db:
             chunks = list(
@@ -123,35 +124,48 @@ async def _run_extract_problems(document_id: int, task_id: str) -> None:
                     )
                 ).all()
             )
-            problem_chunks = [
-                c
-                for c in chunks
-                if c.primary_type == "problem"
-                or "problem" in (c.tags or [])
-                # 结构信号：隐式分节给出的「第 N 题」标题，比关键词可靠
-                or ((c.heading or "").startswith("第") and "题" in (c.heading or ""))
-            ]
-            if not problem_chunks:
-                # 没识别出题目块（例如原文没有题号）时，用全部内容让模型自己找边界
-                problem_chunks = chunks
-            md = "\n\n".join(c.content for c in problem_chunks if c.content.strip())
+            # 全文：优先子块段落（父 section 可能被截断），无子块则用父块
+            sections = [c for c in chunks if c.parent_id is None]
+            full_parts: list[str] = []
+            for s in sections:
+                kids = [c for c in chunks if c.parent_id == s.id]
+                if kids:
+                    full_parts.extend(k.content for k in kids if k.content and k.content.strip())
+                elif s.content and s.content.strip():
+                    full_parts.append(s.content)
+            full_text = "\n\n".join(full_parts)
+
             kps = list((await db.scalars(select(KnowledgePoint.name))).all())
             qts = list((await db.scalars(select(QuestionType.name))).all())
             chap_names = list((await db.scalars(select(Chapter.name))).all())
 
-        def cb(done: int, total: int, questions: int) -> None:
-            task["progress"] = int(100 * done / max(1, total))
-            task["stage"] = f"结构化 {done}/{total} 批（共 {questions} 题）"
+        windows = split_windows(full_text)
+        total = len(windows)
+        task["total"] = total
 
-        problems = await analyze_markdown(
-            md, kps, qts, batch_size=5, progress_cb=cb, chapter_names=chap_names
-        )
+        problems: list[dict] = []
+        lecture: list[dict] = []
+        seen: set[str] = set()
+
+        for i, win in enumerate(windows, 1):
+            task["stage"] = f"智能抽取 {i}/{total}"
+            task["progress"] = int(100 * (i - 1) / max(1, total))
+            data = await extract_window(win, kps, qts, chap_names)
+            for p in data.get("problems", []):
+                key = normalize(str(p.get("content", "")))[:200]
+                if key and key in seen:
+                    continue
+                seen.add(key)
+                problems.append(p)
+            lecture.extend(data.get("lecture", []))
+
         task["problems"] = problems
+        task["lecture"] = lecture
         task["status"] = "done"
         task["progress"] = 100
-        task["stage"] = "完成"
+        task["stage"] = f"完成（{len(problems)} 题，{len(lecture)} 条讲义）"
     except Exception as e:  # noqa: BLE001
-        logger.exception("文档题目结构化失败")
+        logger.exception("文档智能抽取失败")
         task["status"] = "error"
         task["error"] = str(e)
 
