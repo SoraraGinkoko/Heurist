@@ -210,6 +210,7 @@ export const api = {
           source_name: string | null;
           page_count: number | null;
           page_base: string | null;
+          composition: Record<string, number>;
           created_at: string;
         }[]
       >("/documents"),
@@ -245,23 +246,23 @@ export const api = {
         error: string | null;
       }>(`/documents/extract-problems/progress/${taskId}`),
     remove: (id: number) => request<void>(`/documents/${id}`, { method: "DELETE" }),
-    importPdf: async (file: File, docType: string) => {
+    importPdf: async (file: File) => {
       const fd = new FormData();
       fd.append("file", file);
-      const res = await fetch(`${BASE}/documents/import-pdf?doc_type=${encodeURIComponent(docType)}`, {
+      const res = await fetch(`${BASE}/documents/import-pdf`, {
         method: "POST",
         body: fd,
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return (await res.json()) as { id: number; chunks: number };
     },
-    importPdfAsync: async (file: File, docType: string) => {
+    importPdfAsync: async (file: File) => {
       const fd = new FormData();
       fd.append("file", file);
-      const res = await fetch(
-        `${BASE}/documents/import-pdf-async?doc_type=${encodeURIComponent(docType)}`,
-        { method: "POST", body: fd },
-      );
+      const res = await fetch(`${BASE}/documents/import-pdf-async`, {
+        method: "POST",
+        body: fd,
+      });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return (await res.json()) as { task_id: string };
     },

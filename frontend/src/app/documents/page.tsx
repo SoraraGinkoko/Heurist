@@ -13,6 +13,7 @@ interface Doc {
   source_name: string | null;
   page_count: number | null;
   page_base: string | null;
+  composition: Record<string, number>;
   created_at: string;
 }
 interface Chunk {
@@ -50,7 +51,6 @@ export default function DocumentsPage() {
   const [committing, setCommitting] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [docType, setDocType] = useState("lecture");
   const [pageBase, setPageBase] = useState<string | null>(null);
   const [pageCount, setPageCount] = useState(0);
   const [page, setPage] = useState(1);
@@ -174,7 +174,7 @@ export default function DocumentsPage() {
     setProblems([]);
     try {
       if (file.name.toLowerCase().endsWith(".pdf")) {
-        const start = await api.documents.importPdfAsync(file, docType);
+        const start = await api.documents.importPdfAsync(file);
         track("doc-pdf", start.task_id, "PDF 解析");
         for (;;) {
           await new Promise((r) => setTimeout(r, 2000));
@@ -193,7 +193,6 @@ export default function DocumentsPage() {
         const r = await api.documents.create({
           title: file.name,
           markdown: text,
-          doc_type: docType,
           source_name: file.name,
         });
         setMsg(`已入库 ${r.chunks} 块`);
@@ -259,16 +258,6 @@ export default function DocumentsPage() {
       </p>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <select
-          className="rounded-md border border-gray-300 px-2 py-1.5 text-sm"
-          value={docType}
-          onChange={(e) => setDocType(e.target.value)}
-        >
-          <option value="lecture">讲义</option>
-          <option value="problems">题目集</option>
-          <option value="with_solutions">带解析</option>
-          <option value="notes">笔记</option>
-        </select>
         <input
           type="file"
           accept=".pdf,.md,.txt"
@@ -376,8 +365,17 @@ export default function DocumentsPage() {
                   docId === d.id ? "bg-blue-50 text-blue-700" : "text-gray-600 hover:bg-gray-100"
                 }`}
                 onClick={() => loadChunks(d.id, d.title)}
+                title={Object.entries(d.composition ?? {})
+                  .map(([k, v]) => `${TYPE_LABELS[k] ?? k} ${v}`)
+                  .join(" · ")}
               >
                 #{d.id} {d.title}
+                <span className="ml-1 text-[10px] text-gray-400">
+                  {Object.entries(d.composition ?? {})
+                    .slice(0, 3)
+                    .map(([k, v]) => `${TYPE_LABELS[k] ?? k}${v}`)
+                    .join(" ")}
+                </span>
               </button>
               <button
                 className="shrink-0 rounded px-1 text-xs text-red-400 hover:bg-red-50 hover:text-red-600"

@@ -5,7 +5,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import SessionLocal, get_db
@@ -56,6 +56,14 @@ async def list_documents(db: AsyncSession = Depends(get_db)):
             return None
         return f"/static/documents/{Path(d.file_path).name}"
 
+    comp_rows = await db.execute(
+        select(DocumentChunk.document_id, DocumentChunk.primary_type, func.count())
+        .group_by(DocumentChunk.document_id, DocumentChunk.primary_type)
+    )
+    comp: dict[int, dict[str, int]] = {}
+    for did, ptype, cnt in comp_rows.all():
+        comp.setdefault(did, {})[ptype or "other"] = cnt
+
     return [
         {
             "id": d.id,
@@ -64,6 +72,7 @@ async def list_documents(db: AsyncSession = Depends(get_db)):
             "source_name": d.source_name,
             "page_count": d.page_count,
             "page_base": page_base(d),
+            "composition": comp.get(d.id, {}),
             "created_at": d.created_at,
         }
         for d in docs
@@ -217,7 +226,7 @@ async def delete_document(document_id: int, db: AsyncSession = Depends(get_db)):
 @router.post("/import-pdf")
 async def import_pdf(
     file: UploadFile = File(...),
-    doc_type: str = "lecture",
+    doc_type: str | None = None,
     db: AsyncSession = Depends(get_db),
 ):
     """上传 PDF → MinerU 提取 markdown → 分块入库。"""
@@ -263,7 +272,7 @@ def _render_pages(pdf_path: Path, out_dir: Path) -> int:
 
 
 async def _run_pdf_import(
-    task_id: str, tmp_path: Path, filename: str, doc_type: str
+    task_id: str, tmp_path: Path, filename: str, doc_type: str | None = None
 ) -> None:
     task = _DOC_TASKS[task_id]
     try:
@@ -319,7 +328,7 @@ async def _run_pdf_import(
 @router.post("/import-pdf-async")
 async def import_pdf_async(
     file: UploadFile = File(...),
-    doc_type: str = "lecture",
+    doc_type: str | None = None,
 ):
     suffix = Path(file.filename or "doc.pdf").suffix or ".pdf"
     tmp_dir = Path("tmp-documents")
