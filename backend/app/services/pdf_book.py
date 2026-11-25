@@ -26,6 +26,10 @@ body { font-family: "cjk", sans-serif; font-size: 10.5pt; line-height: 1.6; colo
 h1 { font-size: 20pt; text-align: center; margin: 0 0 8px 0; }
 h2 { font-size: 12pt; margin: 14px 0 6px 0; color: #1f4e79; }
 p { margin: 3px 0; }
+p.qa { margin: 2px 0; }
+table.q td.long { background: #fafafa; }
+.stem { background: #f4f6f9; border-left: 3px solid #4a7dbd; padding: 6px 8px; margin: 6px 0 4px 0; }
+.stemlabel { color: #4a7dbd; font-weight: bold; margin-right: 8px; }
 .center { text-align: center; color: #666; font-size: 9pt; }
 table.q { width: 100%; border-collapse: collapse; table-layout: fixed; }
 table.q td { border-bottom: 1px solid #eee; padding: 4px 6px; vertical-align: top; width: 50%; word-wrap: break-word; overflow-wrap: anywhere; }
@@ -131,26 +135,81 @@ def rich(text: str | None) -> str:
     return "".join(out)
 
 
-def build_answer_book(title: str, entries: list[dict]) -> bytes:
+def _answer_html(e: dict) -> str:
+    return rich(e.get("answer")) or '<span class="src">（无）</span>'
+
+
+def _quick_section(entries: list[dict], layout: str) -> str:
+    """答案速查的排布；题号顺序保持不变。"""
+    if layout == "list":
+        return "".join(
+            f'<p class="qa"><span class="no">{e["index"]}.</span> {_answer_html(e)}</p>'
+            for e in entries
+        )
+
+    if layout in ("cols2", "cols3"):
+        cols = 2 if layout == "cols2" else 3
+        trs = []
+        for i in range(0, len(entries), cols):
+            row = entries[i : i + cols]
+            cells = "".join(
+                f'<td><span class="no">{e["index"]}.</span> {_answer_html(e)}</td>' for e in row
+            )
+            cells += "<td></td>" * (cols - len(row))
+            trs.append(f"<tr>{cells}</tr>")
+        return f'<table class="q"><tbody>{"".join(trs)}</tbody></table>'
+
+    # adaptive：短/中答案 5 列，长答案独占整行
+    GRID = 15
+
+    def is_long(e: dict) -> bool:
+        return len((e.get("answer") or "").strip()) > 24
+
+    rows: list[tuple[int, list[dict]]] = []
+    cur: list[dict] = []
+    for e in entries:
+        if is_long(e):
+            if cur:
+                rows.append((5, cur))
+                cur = []
+            rows.append((0, [e]))
+        else:
+            cur.append(e)
+            if len(cur) == 5:
+                rows.append((5, cur))
+                cur = []
+    if cur:
+        rows.append((5, cur))
+
+    trs = []
+    for cap, row in rows:
+        if cap == 0:
+            e = row[0]
+            trs.append(
+                f'<tr><td colspan="{GRID}" class="long">'
+                f'<span class="no">{e["index"]}.</span> {_answer_html(e)}</td></tr>'
+            )
+            continue
+        span = GRID // cap
+        cells = "".join(
+            f'<td colspan="{span}"><span class="no">{e["index"]}.</span> {_answer_html(e)}</td>'
+            for e in row
+        )
+        cells += f'<td colspan="{span}"></td>' * (cap - len(row))
+        trs.append(f"<tr>{cells}</tr>")
+    return f'<table class="q"><tbody>{"".join(trs)}</tbody></table>'
+
+
+def build_answer_book(
+    title: str, entries: list[dict], layout: str = "adaptive", details: bool = True
+) -> bytes:
     """entries: [{index, content, answer, analysis, source}]，按试卷顺序。"""
-
-    # 首页：答案速查
-    def quick_cell(e: dict) -> str:
-        ans = rich(e.get("answer")) or '<span class="src">（无）</span>'
-        return f'<td><span class="no">{e["index"]}.</span> {ans}</td>'
-
-    grid_rows = []
-    per_row = 2
-    for i in range(0, len(entries), per_row):
-        cells = "".join(quick_cell(e) for e in entries[i : i + per_row])
-        grid_rows.append(f"<tr>{cells}</tr>")
 
     detail_blocks = []
     for e in entries:
         detail_blocks.append(
             f'<div class="item">'
-            f"<h2>第 {e['index']} 题</h2>"
-            f"<p><b>题目：</b>{rich(e.get('content'))}</p>"
+            f'<div class="stem"><span class="stemlabel">第 {e["index"]} 题</span>{rich(e.get("content")) or "（题干缺失）"}</div>'
             f"<p><b>答案：</b>{rich(e.get('answer')) or '（无）'}</p>"
             f"<p><b>解析：</b>{rich(e.get('analysis')) or '（无）'}</p>"
             f'<p class="src">来源：{e.get("source_label") or e.get("source") or ""}</p>'
@@ -160,11 +219,11 @@ def build_answer_book(title: str, entries: list[dict]) -> bytes:
     page1 = (
         f"<h1>{html.escape(title)}</h1>"
         f'<p class="center">答案速查（共 {len(entries)} 题）</p>'
-        f'<table class="q">{"".join(grid_rows)}</table>'
+        f"{_quick_section(entries, layout)}"
     )
-    page2 = '<h1>详细解析</h1>' + "".join(detail_blocks)
+    detail_html = ('<br/><br/><h1>详细解析</h1>' + "".join(detail_blocks)) if details else ""
 
-    html_doc = f"<html><body>{page1}<br/><br/>{page2}</body></html>"
+    html_doc = f"<html><body>{page1}{detail_html}</body></html>"
 
     story = pymupdf.Story(html_doc, user_css=CSS, archive=_FONT_DIR)
     out = io.BytesIO()

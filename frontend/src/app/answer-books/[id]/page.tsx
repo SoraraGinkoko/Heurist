@@ -93,7 +93,8 @@ export default function AnswerBookDetailPage() {
                 {it.is_wrong ? "已在错题集 ✓" : "加入错题集"}
               </button>
             </div>
-            <div className="mt-2 text-sm text-gray-800">
+            <div className="mt-2 rounded border-l-4 border-blue-400 bg-gray-50 p-2 text-sm text-gray-800">
+              <span className="mr-2 font-medium text-blue-600">第 {it.seq} 题</span>
               <RichMath text={it.content ?? ""} />
             </div>
             <div className="mt-2 text-sm">
