@@ -22,12 +22,24 @@ _WHITESPACE = re.compile(r"\s+")
 # 中英文标点与括号（括号本身不携带数学含义，统一去掉）
 _PUNCT = re.compile(r"[，。、；：！？（）()\[\]【】{}“”‘’\"'·,.;:!?\-—_|/\\]")
 _FULLWIDTH = str.maketrans("０１２３４５６７８９", "0123456789")
+# 等价写法归一化：让同一道题的不同 LaTeX 写法落到同一结果
+_CANON = [
+    ("\\leq", ""), ("\\le", ""), ("\\geq", ""), ("\\ge", ""), ("\\neq", ""), ("\\ne", ""),
+    ("\\rightarrow", ""), ("\\to", ""), ("\\cdot", ""), ("\\times", ""), ("\\infty", ""),
+    ("\\prime", ""), ("\\mathrm", ""), ("\\mathbf", ""), ("\\mathit", ""), ("\\text", ""),
+    ("\\operatorname", ""), ("\\dfrac", "\\frac"), ("\\tfrac", "\\frac"),
+]
 
 
 def normalize(content: str) -> str:
     s = content or ""
     s = _LATEX_FORMAT.sub("", s)
+    for a, b in _CANON:
+        s = s.replace(a, b)
     s = s.translate(_FULLWIDTH)
+    # 数学运算符与题首动词：不同来源写法不同，但不影响「是否同一题」
+    s = s.replace("=", "").replace("^", "").replace("_", "")
+    s = re.sub(r"^(求|计算|证明|求解|试求|试证|求极限|计算极限)", "", s)
     s = _WHITESPACE.sub("", s)
     s = _PUNCT.sub("", s)
     return s.lower()

@@ -18,7 +18,7 @@ async def find_bank_match(
     target = normalize(problem.content)
     if not target:
         return None
-    target_hash = simhash(problem.content)
+    target_hash = simhash(target)
 
     candidates = list(
         (await db.scalars(select(Problem).where(Problem.id != problem.id))).all()
@@ -31,7 +31,7 @@ async def find_bank_match(
         if normalize(c.content) == target:
             dist = 0
         else:
-            dist = hamming(target_hash, simhash(c.content))
+            dist = hamming(target_hash, simhash(normalize(c.content)))
         if dist > max_hamming:
             continue
         has_answer = 0 if (c.answer and c.answer.strip()) else 1
