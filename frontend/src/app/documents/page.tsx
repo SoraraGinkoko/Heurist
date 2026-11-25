@@ -47,6 +47,7 @@ export default function DocumentsPage() {
   const [chunks, setChunks] = useState<Chunk[]>([]);
   const [problems, setProblems] = useState<ImpProblem[]>([]);
   const [busy, setBusy] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const [loadingProblems, setLoadingProblems] = useState(false);
   const [committing, setCommitting] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -257,19 +258,39 @@ export default function DocumentsPage() {
         上传一次 → 自动分块 → 题目块结构化进题库、讲义块提策略 / 提知识点。
       </p>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <input
-          type="file"
-          accept=".pdf,.md,.txt"
-          className="text-sm"
-          disabled={busy}
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) upload(f);
-          }}
-        />
-        {busy && <span className="text-sm text-muted">处理中…（PDF 约 1–3 分钟）</span>}
-        {loadingProblems && <span className="text-sm text-muted">结构化题目中…</span>}
+      <div
+        className={`mt-4 cursor-pointer rounded-xl border-2 border-dashed p-8 text-center transition ${
+          dragging ? "border-primary bg-primary-soft" : "border-line bg-surface"
+        }`}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(false);
+          const f = e.dataTransfer.files?.[0];
+          if (f) upload(f);
+        }}
+      >
+        <div className="text-3xl">📄</div>
+        <div className="mt-2 text-sm text-ink">把 PDF / Markdown / 文本拖到这里</div>
+        <div className="mt-1 text-xs text-muted">或</div>
+        <label className="mt-2 inline-block cursor-pointer rounded-md bg-primary px-4 py-2 text-sm text-white hover:bg-primary-hover">
+          {busy ? "处理中…" : "选择文件"}
+          <input
+            type="file"
+            accept=".pdf,.md,.txt"
+            className="hidden"
+            disabled={busy}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) upload(f);
+            }}
+          />
+        </label>
+        <div className="mt-2 text-xs text-muted">支持 .pdf / .md / .txt（PDF 约 1–3 分钟）</div>
       </div>
 
       {error && <p className="mt-3 rounded bg-red-50 p-2 text-sm text-danger">{error}</p>}
