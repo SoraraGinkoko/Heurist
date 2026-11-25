@@ -50,3 +50,6 @@ Thumbs.db
 .idea/
 .vscode/
 *.log
+
+# --- 运行时日志 / PID ---
+logs/
