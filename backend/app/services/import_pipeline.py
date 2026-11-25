@@ -9,6 +9,7 @@ import re
 
 from app.services.llm import chat_json
 from app.services.pdf_extract import extract_pdf
+from app.services.dedup import hamming, normalize, simhash
 from app.services.prompt import SYSTEM_PROMPT, build_user_prompt
 
 logger = logging.getLogger("import")
@@ -148,10 +149,36 @@ def clean_markdown(md: str) -> str:
     return _NOISE_LINE_RE.sub("", md)
 
 
+def _qnum(text: str) -> str:
+    m = re.match(r"\s*(?:\*\*\s*|##\s*)?(\d+)", text)
+    return m.group(1) if m else ""
+
+
 def split_markdown_questions(md: str) -> list[str]:
-    """按题号切分 MinerU Markdown，返回每题（题干+解答）的文本块。"""
+    """按题号切分 MinerU Markdown，返回每题（题干+解答）的文本块（去重）。"""
     parts = [p.strip() for p in _QUESTION_SPLIT_RE.split(md) if p.strip()]
-    return [p for p in parts if _QUESTION_KEEP_RE.match(p)]
+    kept = [p for p in parts if _QUESTION_KEEP_RE.match(p)]
+
+    # 同一份 PDF 可能有重复页/重复段落，同一题会切出多份（其中一份可能是截断的）：
+    # 按「题号 + 归一化内容包含关系」判重，保留内容更完整的那份
+    out: list[str] = []
+    sigs: list[tuple[str, str]] = []
+    for p in kept:
+        num = _qnum(p)
+        nrm = normalize(p)
+        dup = None
+        for i, (n, onrm) in enumerate(sigs):
+            if n == num and (nrm in onrm or onrm in nrm):
+                dup = i
+                break
+        if dup is not None:
+            if len(p) > len(out[dup]):
+                out[dup] = p
+                sigs[dup] = (num, nrm)
+            continue
+        out.append(p)
+        sigs.append((num, nrm))
+    return out
 
 
 async def analyze_markdown(
