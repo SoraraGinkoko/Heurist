@@ -37,6 +37,8 @@ table.q td { border-bottom: 1px solid #eee; padding: 4px 6px; vertical-align: to
 .src { color: #999; font-size: 8.5pt; }
 img { vertical-align: middle; }
 .item { margin-bottom: 10px; }
+.ana { white-space: pre-wrap; line-height: 1.75; }
+.stem { white-space: pre-wrap; }
 """
 
 
@@ -116,6 +118,9 @@ def rich(text: str | None) -> str:
     """带 $...$ 的文本 -> HTML（公式转图片）。没有 $ 但明显是 LaTeX 的，整体当公式。"""
     if not text:
         return ""
+    # 去掉 Markdown 粗体/标题标记（LLM 输出里常见）
+    text = re.sub(r"\*\*(.+?)\*\*", r"\1", text)
+    text = re.sub(r"^#{1,6}\s*", "", text, flags=re.M)
     if "$" not in text and re.search(r"\\[a-zA-Z]", text) and not _CJK.search(text):
         img = _math_img(text)
         return img if img else html.escape(_fallback(text))
@@ -210,7 +215,7 @@ def build_answer_book(
             f'<div class="item">'
             f'<div class="stem"><span class="stemlabel">第 {e["index"]} 题</span>{rich(e.get("content")) or "（题干缺失）"}</div>'
             f"<p><b>答案：</b>{rich(e.get('answer')) or '（无）'}</p>"
-            f"<p><b>解析：</b>{rich(e.get('analysis')) or '（无）'}</p>"
+            f'<div class="ana"><b>解析：</b>{rich(e.get("analysis")) or "（无）"}</div>'
             f'<p class="src">来源：{e.get("source_label") or e.get("source") or ""}</p>'
             f"</div>"
         )
