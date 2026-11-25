@@ -424,8 +424,8 @@ UNIFIED_EXTRACT_PROMPT = r"""你是一名考研数学教研专家。下面给出
 
 ### problems（题目）
 - content：题干本身（LaTeX），去掉题号、分值、页眉页脚
-- answer：答案（LaTeX）或 null
-- analysis：解析/解答过程（LaTeX）或 null
+- answer：**只有原文明确给出答案时才填**；原文没给就填 null，**不要自己计算/猜测**
+- analysis：**只有原文明确给出解析时才填**；原文没给就填 null，**不要自己写解答**
 - difficulty：1–5 整数
 - knowledge_points：从【候选知识点】选（可空数组）
 - question_types：从【候选题型】选（可空数组）
