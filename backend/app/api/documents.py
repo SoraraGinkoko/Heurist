@@ -459,6 +459,7 @@ async def _run_answer_book(task_id: str, document_id: int) -> None:
                         book_id=book.id,
                         seq=e["index"],
                         problem_id=e["problem_id"],
+                        content=e["content"],
                         answer=e["answer"],
                         analysis=e["analysis"],
                         source=e["source"],

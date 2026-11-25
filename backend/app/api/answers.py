@@ -54,7 +54,7 @@ async def get_book(book_id: int, db: AsyncSession = Depends(get_db)):
             "id": it.id,
             "seq": it.seq,
             "problem_id": it.problem_id,
-            "content": problems[it.problem_id].content if it.problem_id in problems else None,
+            "content": it.content or (problems[it.problem_id].content if it.problem_id and it.problem_id in problems else None),
             "answer": it.answer,
             "analysis": it.analysis,
             "source": it.source,

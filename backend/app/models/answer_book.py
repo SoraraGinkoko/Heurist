@@ -32,6 +32,7 @@ class AnswerBookItem(Base):
     problem_id: Mapped[int | None] = mapped_column(
         ForeignKey("problems.id", ondelete="SET NULL"), nullable=True
     )
+    content: Mapped[str | None] = mapped_column(Text, nullable=True)  # 题干快照（自包含，防题库删除后丢失）
     answer: Mapped[str | None] = mapped_column(Text, nullable=True)
     analysis: Mapped[str | None] = mapped_column(Text, nullable=True)
     source: Mapped[str | None] = mapped_column(String(20), nullable=True)

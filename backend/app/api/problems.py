@@ -1,10 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
-from app.models import Problem
+from app.models import AnswerBookItem, Problem, WrongProblem
 from app.schemas.problem import ProblemCreate, ProblemListOut, ProblemOut, ProblemUpdate
 from app.services import problems as problem_service
 from app.services.dedup import find_duplicate_groups, group_similarity
@@ -81,11 +81,49 @@ class DedupeDeleteIn(BaseModel):
 
 @router.post("/dedupe/delete")
 async def dedupe_delete(data: DedupeDeleteIn, db: AsyncSession = Depends(get_db)):
+    from app.services.dedup import hamming, normalize, simhash
+
     deleted = 0
+    to_delete = set(data.problem_ids)
+    remaining = (
+        await db.execute(select(Problem.id, Problem.content).where(Problem.id.notin_(to_delete)))
+    ).all()
+
     for pid in data.problem_ids:
         problem = await problem_service.get_problem(db, pid)
         if problem is None:
             continue
+
+        # 找「剩下的同题」，把错题/答案册引用迁过去，避免删完就丢
+        target = normalize(problem.content or "")
+        target_hash = simhash(target)
+        best_id, best_dist = None, 999
+        for rid, rcontent in remaining:
+            rnrm = normalize(rcontent or "")
+            if rnrm == target:
+                best_id, best_dist = rid, 0
+                break
+            d = hamming(target_hash, simhash(rnrm))
+            if d < best_dist:
+                best_dist, best_id = d, rid
+        if best_id is not None and best_dist <= 10:
+            await db.execute(
+                update(AnswerBookItem)
+                .where(AnswerBookItem.problem_id == pid)
+                .values(problem_id=best_id)
+            )
+            exists = await db.scalar(
+                select(WrongProblem.id).where(WrongProblem.problem_id == best_id)
+            )
+            if exists:
+                await db.execute(delete(WrongProblem).where(WrongProblem.problem_id == pid))
+            else:
+                await db.execute(
+                    update(WrongProblem)
+                    .where(WrongProblem.problem_id == pid)
+                    .values(problem_id=best_id)
+                )
+
         await problem_service.delete_problem(db, problem)
         deleted += 1
     return {"deleted": deleted}
