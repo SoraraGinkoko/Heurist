@@ -127,11 +127,8 @@ async def _run_extract_problems(document_id: int, task_id: str) -> None:
                 c for c in chunks if c.primary_type == "problem" or "problem" in (c.tags or [])
             ]
             if not problem_chunks:
-                task["status"] = "done"
-                task["progress"] = 100
-                task["stage"] = "没有题目块"
-                task["problems"] = []
-                return
+                # 没识别出题目块（例如原文没有题号）时，用全部内容让模型自己找边界
+                problem_chunks = chunks
             md = "\n\n".join(c.content for c in problem_chunks if c.content.strip())
             kps = list((await db.scalars(select(KnowledgePoint.name))).all())
             qts = list((await db.scalars(select(QuestionType.name))).all())

@@ -181,6 +181,23 @@ def split_markdown_questions(md: str) -> list[str]:
     return out
 
 
+def _split_by_length(md: str, max_chars: int = 3000) -> list[str]:
+    """没有题号时的兜底：按空行聚合成不超过 max_chars 的段落块，交给模型自己找题目边界。"""
+    paras = [x.strip() for x in re.split(r"\n\s*\n", md) if x.strip()]
+    chunks: list[str] = []
+    buf: list[str] = []
+    size = 0
+    for para in paras:
+        if buf and size + len(para) > max_chars:
+            chunks.append("\n\n".join(buf))
+            buf, size = [], 0
+        buf.append(para)
+        size += len(para)
+    if buf:
+        chunks.append("\n\n".join(buf))
+    return chunks or ([md] if md.strip() else [])
+
+
 async def analyze_markdown(
     md: str,
     kp_names: list[str],
@@ -198,6 +215,10 @@ async def analyze_markdown(
 
     md = clean_markdown(md)
     questions = split_markdown_questions(md)
+    if not questions:
+        # 原文没有题号：按长度切段交给模型，让它自己找题目边界
+        questions = _split_by_length(md)
+        logger.info("未检出题号，按长度切成 %d 段交给模型", len(questions))
     total = (len(questions) + batch_size - 1) // batch_size if questions else 0
     logger.info("markdown 切分出 %d 道题，%d 批", len(questions), total)
     if progress_cb:
