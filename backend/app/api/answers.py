@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -120,3 +121,15 @@ async def delete_book(book_id: int, db: AsyncSession = Depends(get_db)):
     await db.execute(delete(AnswerBookItem).where(AnswerBookItem.book_id == book_id))
     await db.execute(delete(AnswerBook).where(AnswerBook.id == book_id))
     await db.commit()
+class BulkDeleteIn(BaseModel):
+    ids: list[int]
+
+
+@router.post("/answer-books/bulk-delete")
+async def bulk_delete_books(data: BulkDeleteIn, db: AsyncSession = Depends(get_db)):
+    if not data.ids:
+        return {"deleted": 0}
+    await db.execute(delete(AnswerBookItem).where(AnswerBookItem.book_id.in_(data.ids)))
+    res = await db.execute(delete(AnswerBook).where(AnswerBook.id.in_(data.ids)))
+    await db.commit()
+    return {"deleted": res.rowcount or 0}

@@ -390,6 +390,11 @@ export const api = {
         }[];
       }>(`/answer-books/${id}`),
     remove: (id: number) => request<void>(`/answer-books/${id}`, { method: "DELETE" }),
+    bulkDelete: (ids: number[]) =>
+      request<{ deleted: number }>("/answer-books/bulk-delete", {
+        method: "POST",
+        body: JSON.stringify({ ids }),
+      }),
   },
   wrong: {
     list: () =>
