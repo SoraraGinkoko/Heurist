@@ -216,7 +216,7 @@ async def _run_pdf_import(
             from app.services.pdf_extract import extract_pdf
 
             pages = await asyncio.to_thread(extract_pdf, str(tmp_path))
-            md = "\n\n".join(getattr(p, "markdown", "") or "" for p in pages)
+            md = "\n\n".join(getattr(p, "text", "") or "" for p in pages)
 
         # 保留原 PDF 并渲染每页，供资料页对照
         doc_dir = Path("data") / "documents" / uuid.uuid4().hex

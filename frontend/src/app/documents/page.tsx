@@ -433,7 +433,7 @@ export default function DocumentsPage() {
             </div>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={`${pageBase}/p${String(page).padStart(3, "0")}.png`}
+              src={`${(process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:8000/api").replace(/\/api$/, "")}${pageBase}/p${String(page).padStart(3, "0")}.png`}
               alt={`第 ${page} 页`}
               className="max-h-[75vh] w-full rounded border border-line bg-surface object-contain"
             />

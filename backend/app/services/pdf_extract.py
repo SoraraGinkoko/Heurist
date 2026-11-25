@@ -34,12 +34,15 @@ def extract_pdf(path: str) -> list[ExtractedPage]:
         pno = meta.get("page_number")
         page_no = int(pno) if pno is not None else idx + 1  # page_number 为 1-based
         raw = raw_texts.get(page_no - 1, "")
+        text = ch.get("text") or ""
+        if len(text.strip()) < 20 and len(raw.strip()) >= 20:
+            text = raw
         pages.append(
             ExtractedPage(
                 page=page_no,
                 chars=len(raw.strip()),
                 is_scan=len(raw.strip()) < 20,
-                text=ch.get("text", raw),
+                text=text,
             )
         )
     return pages
