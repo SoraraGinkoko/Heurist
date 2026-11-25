@@ -111,7 +111,7 @@ async def list_chunks(document_id: int, db: AsyncSession = Depends(get_db)):
 async def _run_extract_problems(document_id: int, task_id: str) -> None:
     task = _DOC_TASKS[task_id]
     try:
-        from app.services.dedup import normalize
+        from app.services.dedup import hamming, normalize, simhash
         from app.services.unified_extract import extract_window, split_windows
 
         async with SessionLocal() as db:
@@ -391,6 +391,7 @@ async def _run_answer_book(task_id: str, document_id: int) -> None:
     try:
         from app.services import problems as problem_service
         from app.services.answer_resolve import resolve_answer
+        from app.services.dedup import hamming, normalize, simhash
         from app.services.pdf_book import build_answer_book
 
         async with SessionLocal() as db:
@@ -406,15 +407,30 @@ async def _run_answer_book(task_id: str, document_id: int) -> None:
                     )
                 ).all()
             )
-            total = len(problem_ids)
+            # 去重：重复「确认入库」会存多份；按归一化内容包含关系判重，保留最新（id 大）
+            unique = []
+            for pid in problem_ids:
+                p0 = await problem_service.get_problem(db, pid)
+                if p0 is None:
+                    continue
+                nrm = normalize(p0.content or "")
+                dup = None
+                for i, (onrm, _) in enumerate(unique):
+                    if nrm and (nrm in onrm or onrm in nrm or hamming(simhash(nrm), simhash(onrm)) <= 10):
+                        dup = i
+                        break
+                if dup is not None:
+                    if p0.id > unique[dup][1].id:
+                        unique[dup] = (nrm, p0)
+                    continue
+                unique.append((nrm, p0))
+            kept = sorted((x[1] for x in unique), key=lambda x: x.id)
+            total = len(kept)
             task["total"] = total
             entries: list[dict] = []
-            for i, pid in enumerate(problem_ids, 1):
+            for i, p in enumerate(kept, 1):
                 task["stage"] = f"解析第 {i}/{total} 题"
                 task["progress"] = int(100 * (i - 1) / max(1, total))
-                p = await problem_service.get_problem(db, pid)
-                if p is None:
-                    continue
                 r = await resolve_answer(db, p)
                 label = {
                     "problem": "题库（原题答案）",
