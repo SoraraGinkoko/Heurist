@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -22,6 +22,16 @@ export default function AnswerBooksPage() {
 
   useEffect(() => load(), [load]);
 
+  const remove = async (id: number) => {
+    if (!confirm(`删除答案册 #${id}？`)) return;
+    try {
+      await api.answerBooks.remove(id);
+      load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
   return (
     <div className="max-w-3xl">
       <h1 className="text-2xl font-bold">答案册</h1>
@@ -32,19 +42,26 @@ export default function AnswerBooksPage() {
 
       <div className="mt-4 space-y-2">
         {books.map((b) => (
-          <Link
-            key={b.id}
-            href={`/answer-books/${b.id}`}
-            className="flex items-center justify-between rounded-lg border border-line bg-surface p-4 hover:border-blue-300"
-          >
-            <div>
-              <div className="font-medium">{b.title}</div>
-              <div className="text-sm text-muted">
-                共 {b.count} 题 · {new Date(b.created_at).toLocaleString()}
+          <div key={b.id} className="flex items-center gap-2">
+            <Link
+              href={`/answer-books/${b.id}`}
+              className="flex min-w-0 flex-1 items-center justify-between rounded-lg border border-line bg-surface p-4 hover:border-primary"
+            >
+              <div className="min-w-0">
+                <div className="truncate font-medium">{b.title}</div>
+                <div className="text-sm text-muted">
+                  共 {b.count} 题 · {new Date(b.created_at).toLocaleString()}
+                </div>
               </div>
-            </div>
-            <span className="text-sm text-primary">查看 →</span>
-          </Link>
+              <span className="shrink-0 text-sm text-primary">查看 →</span>
+            </Link>
+            <button
+              className="shrink-0 rounded-md border border-line px-2 py-1 text-xs text-danger hover:bg-canvas"
+              onClick={() => remove(b.id)}
+            >
+              删除
+            </button>
+          </div>
         ))}
         {books.length === 0 && <p className="text-sm text-muted">还没有答案册</p>}
       </div>

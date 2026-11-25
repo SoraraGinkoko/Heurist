@@ -389,6 +389,7 @@ export const api = {
           is_wrong: boolean;
         }[];
       }>(`/answer-books/${id}`),
+    remove: (id: number) => request<void>(`/answer-books/${id}`, { method: "DELETE" }),
   },
   wrong: {
     list: () =>

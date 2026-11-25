@@ -56,6 +56,17 @@ export default function AnswerBookDetailPage() {
     }
   };
 
+  const removeBook = async () => {
+    if (!book) return;
+    if (!confirm(`删除答案册「${book.title}」？`)) return;
+    try {
+      await api.answerBooks.remove(id);
+      window.location.href = "/answer-books";
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
   if (error) return <p className="rounded bg-red-50 p-4 text-sm text-danger">{error}</p>;
   if (!book) return <p className="text-sm text-muted">加载中…</p>;
 
@@ -70,9 +81,17 @@ export default function AnswerBookDetailPage() {
             共 {book.items.length} 题 · 错题 {wrongCount} 题
           </p>
         </div>
-        <Link href="/wrong" className="text-sm text-primary hover:underline">
-          去错题集 →
-        </Link>
+        <div className="flex items-center gap-3">
+          <Link href="/wrong" className="text-sm text-primary hover:underline">
+            去错题集 →
+          </Link>
+          <button
+            className="rounded-md border border-line px-2 py-1 text-xs text-danger hover:bg-canvas"
+            onClick={removeBook}
+          >
+            删除答案册
+          </button>
+        </div>
       </div>
 
       {msg && <p className="mt-2 rounded bg-primary-soft p-2 text-sm text-primary">{msg}</p>}

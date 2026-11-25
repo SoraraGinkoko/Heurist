@@ -1,10 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.db import get_db
-from app.models import AnswerBook, Problem, WrongProblem
+from app.models import AnswerBook, AnswerBookItem, Problem, WrongProblem
 
 router = APIRouter()
 
@@ -111,3 +111,12 @@ async def remove_wrong(problem_id: int, db: AsyncSession = Depends(get_db)):
     if existing is not None:
         await db.delete(existing)
         await db.commit()
+
+@router.delete("/answer-books/{book_id}", status_code=204)
+async def delete_book(book_id: int, db: AsyncSession = Depends(get_db)):
+    book = await db.get(AnswerBook, book_id)
+    if book is None:
+        raise HTTPException(status_code=404, detail="答案册不存在")
+    await db.execute(delete(AnswerBookItem).where(AnswerBookItem.book_id == book_id))
+    await db.execute(delete(AnswerBook).where(AnswerBook.id == book_id))
+    await db.commit()
