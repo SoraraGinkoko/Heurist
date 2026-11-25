@@ -219,7 +219,7 @@ export default function DocumentsPage() {
         page_images: [],
         problems,
       });
-      setMsg(`已入库 ${r.created} 题，跳过 ${r.skipped} 题`);
+      setMsg(`新入库 ${r.created} 题，关联题库已有 ${r.linked} 题`);
       setProblems([]);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -298,23 +298,34 @@ export default function DocumentsPage() {
 
       {problems.length > 0 && (
         <section className="mt-4 rounded-lg border border-line bg-surface p-4">
-          <div className="mb-2 flex items-center justify-between">
+          <div className="mb-2 flex items-center justify-between gap-2">
             <span className="text-sm text-muted">
-              识别到 <b>{problems.length}</b> 道题（可编辑后入库）
+              识别到 <b>{problems.length}</b> 道题 · 命中题库{" "}
+              <b>{problems.filter((p) => p.linked_problem_id != null).length}</b> · 新题{" "}
+              <b>{problems.filter((p) => p.linked_problem_id == null).length}</b>
             </span>
             <button
-              className="rounded-md bg-green-600 px-4 py-2 text-sm text-white hover:bg-green-700 disabled:opacity-50"
-              disabled={committing}
+              className="rounded-md border border-green-300 bg-green-50 px-4 py-2 text-sm text-green-700 hover:bg-green-100 disabled:opacity-50"
+              disabled={committing || problems.every((p) => p.linked_problem_id != null)}
               onClick={commitProblems}
             >
-              {committing ? "入库中…" : `确认入库（${problems.length} 题）`}
+              {committing
+                ? "入库中…"
+                : `把新题加入题库（${problems.filter((p) => p.linked_problem_id == null).length} 题，可选）`}
             </button>
           </div>
           <div className="max-h-[50vh] space-y-2 overflow-y-auto pr-1">
             {problems.map((p, i) => (
               <div key={i} className="rounded border border-line p-2">
                 <div className="mb-1 flex items-center justify-between text-xs text-muted">
-                  <span>#{i + 1} · 难度 {p.difficulty}</span>
+                  <span>
+                    #{i + 1} · 难度 {p.difficulty}
+                    {p.linked_problem_id != null && (
+                      <span className="ml-1 rounded bg-blue-50 px-1 text-blue-600">
+                        已关联题库 #{p.linked_problem_id}
+                      </span>
+                    )}
+                  </span>
                   <button className="text-red-400 hover:underline" onClick={() => removeProblem(i)}>
                     删除
                   </button>

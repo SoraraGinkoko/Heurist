@@ -45,6 +45,8 @@ export interface ImpProblem {
   source_page: number | null;
   confidence: number | null;
   notes: string | null;
+  chapter?: string | null;
+  linked_problem_id?: number | null;
 }
 
 export interface Evidence {
