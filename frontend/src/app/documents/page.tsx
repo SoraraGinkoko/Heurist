@@ -54,6 +54,7 @@ export default function DocumentsPage() {
   const [pageBase, setPageBase] = useState<string | null>(null);
   const [pageCount, setPageCount] = useState(0);
   const [page, setPage] = useState(1);
+  const [answerPdf, setAnswerPdf] = useState<string | null>(null);
 
   const loadDocs = useCallback(() => {
     api.documents.list().then(setDocs).catch((e) => setError(e.message));
@@ -136,6 +137,28 @@ export default function DocumentsPage() {
           return;
         }
         if (data.status === "error") throw new Error(data.error ?? "提取失败");
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const buildAnswerBook = async (id: number) => {
+    setError(null);
+    setMsg(null);
+    setAnswerPdf(null);
+    try {
+      const start = await api.documents.answerBookAsync(id);
+      track("doc-answer", start.task_id, "答案册");
+      for (;;) {
+        await new Promise((r) => setTimeout(r, 2000));
+        const data = await api.documents.answerBookProgress(start.task_id);
+        if (data.status === "done" && data.pdf_url) {
+          setAnswerPdf(data.pdf_url);
+          setMsg(`答案册已生成（${data.count} 题）`);
+          return;
+        }
+        if (data.status === "error") throw new Error(data.error ?? "生成失败");
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -313,6 +336,22 @@ export default function DocumentsPage() {
           >
             自动提取（策略+知识点）
           </button>
+          <button
+            className="rounded-md bg-emerald-600 px-3 py-1.5 text-sm text-white hover:bg-emerald-700"
+            onClick={() => buildAnswerBook(docId)}
+          >
+            生成答案册 PDF
+          </button>
+          {answerPdf && (
+            <a
+              className="rounded-md border border-emerald-300 px-3 py-1.5 text-sm text-emerald-700 hover:bg-emerald-50"
+              href={`${(process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:8000/api").replace(/\/api$/, "")}${answerPdf}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              打开答案册
+            </a>
+          )}
           <span className="text-xs text-gray-400">把该文档的题目块结构化到上方审核区</span>
         </div>
       )}

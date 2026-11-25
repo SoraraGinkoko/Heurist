@@ -9,7 +9,14 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import SessionLocal, get_db
-from app.models import Chapter, Document, DocumentChunk, KnowledgePoint, QuestionType
+from app.models import (
+    Chapter,
+    Document,
+    DocumentChunk,
+    KnowledgePoint,
+    Problem,
+    QuestionType,
+)
 from app.services.documents import import_markdown
 
 logger = logging.getLogger("documents")
@@ -417,6 +424,94 @@ async def extract_lecture_async(
 
 @router.get("/extract-lecture/progress/{task_id}")
 async def extract_lecture_progress(task_id: str):
+    task = _DOC_TASKS.get(task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="任务不存在")
+    return task
+
+
+async def _run_answer_book(task_id: str, document_id: int) -> None:
+    task = _DOC_TASKS[task_id]
+    try:
+        from app.services import problems as problem_service
+        from app.services.answer_resolve import resolve_answer
+        from app.services.pdf_book import build_answer_book
+
+        async with SessionLocal() as db:
+            doc = await db.get(Document, document_id)
+            if doc is None:
+                raise ValueError("文档不存在")
+            problem_ids = list(
+                (
+                    await db.scalars(
+                        select(Problem.id)
+                        .where(Problem.source_name == doc.source_name)
+                        .order_by(Problem.id)
+                    )
+                ).all()
+            )
+            total = len(problem_ids)
+            task["total"] = total
+            entries: list[dict] = []
+            for i, pid in enumerate(problem_ids, 1):
+                task["stage"] = f"解析第 {i}/{total} 题"
+                task["progress"] = int(100 * (i - 1) / max(1, total))
+                p = await problem_service.get_problem(db, pid)
+                if p is None:
+                    continue
+                r = await resolve_answer(db, p)
+                label = {
+                    "problem": "题库（原题答案）",
+                    "bank": f"题库（同题 #{r.get('matched_id')}）",
+                    "ai": "AI 策略解",
+                }.get(r.get("source"), str(r.get("source")))
+                entries.append(
+                    {
+                        "index": i,
+                        "content": p.content,
+                        "answer": r.get("answer"),
+                        "analysis": r.get("analysis"),
+                        "source": r.get("source"),
+                        "source_label": label,
+                    }
+                )
+
+            data = build_answer_book(doc.title, entries)
+            out = Path("data") / "answers" / f"doc_{document_id}.pdf"
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_bytes(data)
+            task["pdf_url"] = f"/static/answers/doc_{document_id}.pdf"
+            task["count"] = total
+
+        task["status"] = "done"
+        task["progress"] = 100
+        task["stage"] = "完成"
+    except Exception as e:  # noqa: BLE001
+        logger.exception("生成答案册失败")
+        task["status"] = "error"
+        task["error"] = str(e)
+
+
+@router.post("/{document_id}/answer-book-async")
+async def answer_book_async(document_id: int, db: AsyncSession = Depends(get_db)):
+    if await db.get(Document, document_id) is None:
+        raise HTTPException(status_code=404, detail="文档不存在")
+    task_id = uuid.uuid4().hex
+    _DOC_TASKS[task_id] = {
+        "status": "running",
+        "progress": 0,
+        "stage": "准备中…",
+        "total": 0,
+        "pdf_url": None,
+        "count": 0,
+        "error": None,
+    }
+    asyncio.create_task(_run_answer_book(task_id, document_id))
+    return {"task_id": task_id}
+
+
+@router.get("/answer-book/progress/{task_id}")
+async def answer_book_progress(task_id: str):
     task = _DOC_TASKS.get(task_id)
     if task is None:
         raise HTTPException(status_code=404, detail="任务不存在")

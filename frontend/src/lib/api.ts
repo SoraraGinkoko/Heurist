@@ -291,6 +291,18 @@ export const api = {
         } | null;
         error: string | null;
       }>(`/documents/extract-lecture/progress/${taskId}`),
+    answerBookAsync: (id: number) =>
+      request<{ task_id: string }>(`/documents/${id}/answer-book-async`, { method: "POST" }),
+    answerBookProgress: (taskId: string) =>
+      request<{
+        status: string;
+        progress: number;
+        stage: string;
+        total: number;
+        pdf_url: string | null;
+        count: number;
+        error: string | null;
+      }>(`/documents/answer-book/progress/${taskId}`),
   },
   import: {
     commit: (data: Record<string, unknown>) =>

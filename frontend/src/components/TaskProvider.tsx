@@ -17,7 +17,8 @@ export type TaskType =
   | "review"
   | "doc-problems"
   | "doc-pdf"
-  | "doc-lecture";
+  | "doc-lecture"
+  | "doc-answer";
 
 export interface GlobalTask {
   key: string;
@@ -54,6 +55,7 @@ const ENDPOINT: Record<TaskType, string> = {
   "doc-problems": "/documents/extract-problems/progress/",
   "doc-pdf": "/documents/import-pdf/progress/",
   "doc-lecture": "/documents/extract-lecture/progress/",
+  "doc-answer": "/documents/answer-book/progress/",
 };
 
 export function TaskProvider({ children }: { children: React.ReactNode }) {
