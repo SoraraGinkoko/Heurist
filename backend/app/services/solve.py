@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.models import Problem, Technique
+from app.models.associations import problem_knowledge_points, problem_question_types
 from app.models.solve import SolveRecord
 from app.services.llm import chat_json
 from app.services.prompt import SOLVE_PROMPT, build_solve_user_prompt
@@ -46,8 +47,28 @@ async def retrieve_strategies(
     )
     strategies = list((await db.scalars(stmt)).all())
 
-    kp_ids = {k.id for k in problem.knowledge_points}
-    qt_ids = {q.id for q in problem.question_types}
+    # 显式查关联 id，避免异步 lazy load（greenlet 错误）
+    kp_ids: set[int] = set()
+    qt_ids: set[int] = set()
+    if problem.id is not None:
+        kp_ids = set(
+            (
+                await db.scalars(
+                    select(problem_knowledge_points.c.knowledge_point_id).where(
+                        problem_knowledge_points.c.problem_id == problem.id
+                    )
+                )
+            ).all()
+        )
+        qt_ids = set(
+            (
+                await db.scalars(
+                    select(problem_question_types.c.question_type_id).where(
+                        problem_question_types.c.problem_id == problem.id
+                    )
+                )
+            ).all()
+        )
 
     def score(t: Technique) -> int:
         s = 3 * len({k.id for k in t.knowledge_points} & kp_ids)
