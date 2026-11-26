@@ -17,7 +17,9 @@ async def find_bank_match_by_content(
     exclude_ids: set[int] | None = None,
     max_hamming: int = 10,
 ) -> Problem | None:
-    """按题干内容在题库里找同题：优先有答案的，其次最相似的。"""
+    """按题干内容在题库里找同题：精确归一化 > 语义向量 > SimHash。"""
+    from app.services import embedding
+
     target = normalize(content)
     if not target:
         return None
@@ -28,14 +30,45 @@ async def find_bank_match_by_content(
         q = q.where(Problem.id.notin_(exclude_ids))
     candidates = list((await db.scalars(q)).all())
 
+    # 1. 归一化精确相同（优先带答案）
+    exact: list[tuple[int, int, Problem]] = []
+    for c in candidates:
+        if c.content and normalize(c.content) == target:
+            has_answer = 0 if (c.answer and c.answer.strip()) else 1
+            exact.append((has_answer, 0, c))
+    if exact:
+        exact.sort(key=lambda x: (x[0], x[1]))
+        return exact[0][2]
+
+    # 2. 语义向量（实质查重）
+    if embedding.available():
+        qv = embedding.embed_one(content)
+        if qv is not None:
+            sem: list[tuple[int, float, Problem]] = []
+            for c in candidates:
+                if not c.content:
+                    continue
+                cv = embedding.get_cached(c.id)
+                if cv is None:
+                    cv = embedding.embed_one(c.content)
+                    if cv is not None:
+                        embedding.set_cached(c.id, cv)
+                if cv is None:
+                    continue
+                sim = embedding.cosine(qv, cv)
+                if sim >= embedding.threshold():
+                    has_answer = 0 if (c.answer and c.answer.strip()) else 1
+                    sem.append((has_answer, -sim, c))
+            if sem:
+                sem.sort(key=lambda x: (x[0], x[1]))
+                return sem[0][2]
+
+    # 3. SimHash 兜底
     scored: list[tuple[int, int, Problem]] = []
     for c in candidates:
         if not c.content:
             continue
-        if normalize(c.content) == target:
-            dist = 0
-        else:
-            dist = hamming(target_hash, simhash(normalize(c.content)))
+        dist = hamming(target_hash, simhash(normalize(c.content)))
         if dist > max_hamming:
             continue
         has_answer = 0 if (c.answer and c.answer.strip()) else 1

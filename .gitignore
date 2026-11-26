@@ -53,3 +53,6 @@ Thumbs.db
 
 # --- 运行时日志 / PID ---
 logs/
+
+# --- 模型缓存（fastembed / HuggingFace） ---
+backend/.hf-cache/
