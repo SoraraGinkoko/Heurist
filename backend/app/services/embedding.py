@@ -30,7 +30,8 @@ def _load() -> bool:
     try:
         from fastembed import TextEmbedding
 
-        _model = TextEmbedding(_MODEL_NAME)
+        _cache = Path(__file__).resolve().parents[2] / '.hf-cache'
+        _model = TextEmbedding(_MODEL_NAME, cache_dir=str(_cache))
         _state = True
         logger.info("embedding 模型已加载: %s", _MODEL_NAME)
     except Exception as e:  # noqa: BLE001
