@@ -40,28 +40,10 @@ async def find_bank_match_by_content(
         exact.sort(key=lambda x: (x[0], x[1]))
         return exact[0][2]
 
-    # 2. 语义向量（实质查重）
-    if embedding.available():
-        qv = embedding.embed_one(content)
-        if qv is not None:
-            sem: list[tuple[int, float, Problem]] = []
-            for c in candidates:
-                if not c.content:
-                    continue
-                cv = embedding.get_cached(c.id)
-                if cv is None:
-                    cv = embedding.embed_one(c.content)
-                    if cv is not None:
-                        embedding.set_cached(c.id, cv)
-                if cv is None:
-                    continue
-                sim = embedding.cosine(qv, cv)
-                if sim >= embedding.threshold():
-                    has_answer = 0 if (c.answer and c.answer.strip()) else 1
-                    sem.append((has_answer, -sim, c))
-            if sem:
-                sem.sort(key=lambda x: (x[0], x[1]))
-                return sem[0][2]
+    # 2. 语义向量（已停用）：实测 bge-small-zh 对数学题区分度不足——
+    #    不同题的余弦 0.84~0.95，与同题的 0.93~0.95 完全重叠，会误链不同题（错答案）。
+    #    保留精确归一化 + SimHash；「换变量/改表述」这类语义判重改用 LLM 判断更可靠。
+    _ = embedding  # 保留导入，便于后续换更好的模型时启用
 
     # 3. SimHash 兜底
     scored: list[tuple[int, int, Problem]] = []
