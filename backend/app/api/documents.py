@@ -5,7 +5,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import SessionLocal, get_db
@@ -473,11 +473,18 @@ async def _run_answer_book(task_id: str, document_id: int) -> None:
                         )
                         db.add(newp)
                         await db.flush()
+                        new_id = newp.id
                         solved = await solve_problem(db, newp)
-                        answer, analysis, source = solved.get("answer"), solved.get("steps"), "ai"
-                        newp.answer = answer or newp.answer
-                        newp.analysis = analysis or newp.analysis
-                        matched_id = newp.id
+                        answer = solved.get("answer") or answer
+                        analysis = solved.get("steps") or analysis
+                        source = "ai"
+                        matched_id = new_id
+                        # 用 SQL 写回解出的答案，避免 commit 后读已过期对象
+                        await db.execute(
+                            update(Problem)
+                            .where(Problem.id == new_id)
+                            .values(answer=answer, analysis=analysis)
+                        )
 
                 label = {
                     "problem": "原题答案",

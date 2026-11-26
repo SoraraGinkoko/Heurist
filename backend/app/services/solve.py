@@ -85,9 +85,15 @@ async def solve_problem(db: AsyncSession, problem: Problem) -> dict:
     if not isinstance(data, dict):
         data = {}
 
+    pid = problem.id
+    pcontent = problem.content
+    panswer = problem.answer
+    panalysis = problem.analysis
+    psource = problem.solution_source
+
     record = SolveRecord(
-        problem_id=problem.id,
-        content=problem.content,
+        problem_id=pid,
+        content=pcontent,
         parsed=parsed_text,
         identified=data.get("identified"),
         used_techniques=data.get("used_techniques") or [],
@@ -98,25 +104,27 @@ async def solve_problem(db: AsyncSession, problem: Problem) -> dict:
         confidence=float(data.get("confidence") or 0),
     )
     db.add(record)
-    await db.commit()
+    await db.flush()
+    record_id = record.id
 
-    logger.info("solved problem %s (no_strategy=%s)", problem.id, record.no_strategy)
-    has_standard = bool(problem.answer and problem.answer.strip())
-    return {
-        "record_id": record.id,
-        "problem_id": problem.id,
-        "content": problem.content,
-        "parsed": record.parsed,
-        "identified": record.identified,
-        "used_techniques": record.used_techniques,
-        "no_strategy": record.no_strategy,
-        "steps": record.steps,
-        "answer": record.answer,
-        "self_check": record.self_check,
-        "confidence": record.confidence,
+    result = {
+        "record_id": record_id,
+        "problem_id": pid,
+        "content": pcontent,
+        "parsed": parsed_text,
+        "identified": data.get("identified"),
+        "used_techniques": data.get("used_techniques") or [],
+        "no_strategy": bool(data.get("no_strategy")),
+        "steps": data.get("steps"),
+        "answer": data.get("answer"),
+        "self_check": data.get("check"),
+        "confidence": float(data.get("confidence") or 0),
         "candidates": briefs,
-        "standard_answer": problem.answer,
-        "standard_analysis": problem.analysis,
-        "has_standard_answer": has_standard,
-        "solution_source": problem.solution_source,
+        "standard_answer": panswer,
+        "standard_analysis": panalysis,
+        "has_standard_answer": bool(panswer and panswer.strip()),
+        "solution_source": psource,
     }
+    await db.commit()
+    logger.info("solved problem %s (no_strategy=%s)", pid, result["no_strategy"])
+    return result
