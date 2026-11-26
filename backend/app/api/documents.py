@@ -462,14 +462,22 @@ async def _run_answer_book(task_id: str, document_id: int) -> None:
                     if bp is not None and bp.answer and bp.answer.strip():
                         answer, analysis, source, matched_id = bp.answer, bp.analysis, "bank", bp.id
                     else:
-                        tmp = Problem(
+                        # 新题：AI 解出后自动入库，使其有 id、可勾错题
+                        newp = Problem(
                             content=content,
                             answer=answer,
                             analysis=analysis,
                             source_name=doc.source_name,
+                            review_status="pending",
+                            solution_source="ai",
                         )
-                        solved = await solve_problem(db, tmp)
+                        db.add(newp)
+                        await db.flush()
+                        solved = await solve_problem(db, newp)
                         answer, analysis, source = solved.get("answer"), solved.get("steps"), "ai"
+                        newp.answer = answer or newp.answer
+                        newp.analysis = analysis or newp.analysis
+                        matched_id = newp.id
 
                 label = {
                     "problem": "原题答案",
