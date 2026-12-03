@@ -68,6 +68,11 @@ export const api = {
     update: (id: number, data: Record<string, unknown>) =>
       request<Problem>(`/problems/${id}`, { method: "PUT", body: JSON.stringify(data) }),
     remove: (id: number) => request<void>(`/problems/${id}`, { method: "DELETE" }),
+    bulkDelete: (ids: number[]) =>
+      request<{ deleted: number }>("/problems/bulk-delete", {
+        method: "POST",
+        body: JSON.stringify({ problem_ids: ids }),
+      }),
     duplicates: (maxHamming?: number) =>
       request<{
         total: number;

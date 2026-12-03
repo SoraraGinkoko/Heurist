@@ -149,6 +149,19 @@ async def list_sources(db: AsyncSession = Depends(get_db)):
     return [{"source_name": s, "count": c} for s, c in rows]
 
 
+class BulkDeleteIn(BaseModel):
+    problem_ids: list[int]
+
+
+@router.post("/bulk-delete")
+async def bulk_delete(data: BulkDeleteIn, db: AsyncSession = Depends(get_db)):
+    if not data.problem_ids:
+        return {"deleted": 0}
+    res = await db.execute(delete(Problem).where(Problem.id.in_(data.problem_ids)))
+    await db.commit()
+    return {"deleted": res.rowcount or 0}
+
+
 @router.get("/{problem_id}", response_model=ProblemOut)
 async def get_problem(problem_id: int, db: AsyncSession = Depends(get_db)):
     problem = await problem_service.get_problem(db, problem_id)

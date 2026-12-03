@@ -143,6 +143,34 @@ export default function ProblemsPage() {
     }
   };
 
+  const removeSelected = async () => {
+    if (selected.size === 0) return;
+    if (!confirm(`删除选中的 ${selected.size} 道题？不可恢复。`)) return;
+    try {
+      const r = await api.problems.bulkDelete(Array.from(selected));
+      setBatchMsg(`已删除 ${r.deleted} 道题`);
+      setSelected(new Set());
+      load();
+    } catch (e) {
+      setBatchMsg(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const removeOne = async (id: number) => {
+    if (!confirm(`删除题目 #${id}？不可恢复。`)) return;
+    try {
+      await api.problems.remove(id);
+      setSelected((s) => {
+        const n = new Set(s);
+        n.delete(id);
+        return n;
+      });
+      load();
+    } catch (e) {
+      setBatchMsg(e instanceof Error ? e.message : String(e));
+    }
+  };
+
   const subjectName = (id: number | null) => subjects.find((s) => s.id === id)?.name ?? "—";
   const chapterName = (id: number | null) => chapters.find((c) => c.id === id)?.name ?? "—";
 
@@ -177,12 +205,20 @@ export default function ProblemsPage() {
         </button>
         <Link href="/strategies" className="text-sm text-primary underline">策略库 →</Link>
         {selected.size > 0 && (
-          <button
-            className="rounded border border-line bg-surface px-3 py-1.5 text-sm text-muted hover:bg-canvas"
-            onClick={() => setSelected(new Set())}
-          >
-            清空选择（{selected.size}）
-          </button>
+          <>
+            <button
+              className="rounded border border-line bg-surface px-3 py-1.5 text-sm text-danger hover:bg-red-50"
+              onClick={removeSelected}
+            >
+              删除选中（{selected.size}）
+            </button>
+            <button
+              className="rounded border border-line bg-surface px-3 py-1.5 text-sm text-muted hover:bg-canvas"
+              onClick={() => setSelected(new Set())}
+            >
+              清空选择（{selected.size}）
+            </button>
+          </>
         )}
         {analyzingBatch && (
           <span className="text-sm text-muted">{batchStage} {batchProgress}%</span>
@@ -257,11 +293,12 @@ export default function ProblemsPage() {
               <th className="cursor-pointer px-4 py-2" onClick={() => { setSort(sort === "done_desc" ? "" : "done_desc"); resetPage(); }}>做过{sort === "done_desc" ? " ↓" : ""}</th>
               <th className="cursor-pointer px-4 py-2" onClick={() => { setSort(sort === "wrong_desc" ? "" : "wrong_desc"); resetPage(); }}>错过{sort === "wrong_desc" ? " ↓" : ""}</th>
               <th className="px-4 py-2">来源</th>
+              <th className="px-2 py-2"></th>
             </tr>
           </thead>
           <tbody>
             {items.length === 0 ? (
-              <tr><td colSpan={8} className="px-4 py-8 text-center text-muted">暂无题目</td></tr>
+              <tr><td colSpan={9} className="px-4 py-8 text-center text-muted">暂无题目</td></tr>
             ) : (
               items.map((p) => (
                 <tr key={p.id} className="border-b border-line hover:bg-canvas">
@@ -300,6 +337,9 @@ export default function ProblemsPage() {
                   <td className="px-4 py-3">{p.done_count ?? 0}</td>
                   <td className="px-4 py-3">{p.wrong_count ?? 0}</td>
                   <td className="px-4 py-3 text-muted">{p.source_name ?? "—"}</td>
+                  <td className="px-2 py-3">
+                    <button className="text-red-400 hover:underline" onClick={() => removeOne(p.id)}>✕</button>
+                  </td>
                 </tr>
               ))
             )}
