@@ -59,6 +59,10 @@ def _cases_to_substack(latex: str) -> str:
 def _prep(latex: str) -> str:
     """把常见简写补全、去掉 mathtext 不支持的排版命令。"""
     t = re.sub(r"\\(displaystyle|textstyle|scriptstyle|scriptscriptstyle)", "", latex)
+    # mathtext 只认 \geq/\leq/\neq，统一别名
+    t = re.sub(r"\\geqslant|\\ge(?![a-zA-Z])", r"\\geq", t)
+    t = re.sub(r"\\leqslant|\\le(?![a-zA-Z])", r"\\leq", t)
+    t = re.sub(r"\\ne(?![a-zA-Z])", r"\\neq", t)
     t = _cases_to_substack(t)
     # \bigg| \Big| \big| 等 → 普通竖线（mathtext 不支持可变大小的竖线）
     t = re.sub(r"\\(?:bigg|Bigg|big|Big)\|", "|", t)
@@ -69,28 +73,66 @@ def _prep(latex: str) -> str:
 _CJK = re.compile(r"[\u4e00-\u9fff]")
 
 
+_MATH_SIZE = 10
+
+
+def _render_png(latex: str) -> bytes | None:
+    """渲染一段 LaTeX 为透明 PNG 字节；失败返回 None。"""
+    try:
+        fig = plt.figure(figsize=(0.1, 0.1))
+        fig.text(0, 0, f"${latex}$", fontsize=_MATH_SIZE)
+        buf = io.BytesIO()
+        fig.savefig(buf, format="png", transparent=True, bbox_inches="tight", pad_inches=0.02, dpi=100)
+        plt.close(fig)
+        return buf.getvalue()
+    except Exception:  # noqa: BLE001
+        plt.close("all")
+        return None
+
+
 def _math_img(latex: str) -> str | None:
     """把一段 LaTeX 渲染成 base64 PNG，失败或含中文返回 None。"""
     if _CJK.search(latex):
         return None
-    latex = _prep(latex)
-    key = (latex, 11)
+    key = (latex, _MATH_SIZE)
     if key in _MATH_CACHE:
         return _MATH_CACHE[key]
-    try:
-        fig = plt.figure(figsize=(0.1, 0.1))
-        fig.text(0, 0, f"${latex}$", fontsize=11)
-        buf = io.BytesIO()
-        fig.savefig(buf, format="png", transparent=True, bbox_inches="tight", pad_inches=0.02, dpi=100)
-        plt.close(fig)
-        b64 = base64.b64encode(buf.getvalue()).decode()
-        html_img = f'<img src="data:image/png;base64,{b64}" style="vertical-align:middle;"/>'
-        _MATH_CACHE[key] = html_img
-        return html_img
-    except Exception:  # noqa: BLE001
-        plt.close("all")
+
+    # 分段函数：把「f(x) =」前缀和 cases 分开渲染，再垂直居中拼成一张图
+    m = re.search(r"\\begin\{cases\}", latex)
+    if m and latex[: m.start()].strip():
+        prefix_png = _render_png(_prep(latex[: m.start()]))
+        cases_png = _render_png(_prep(latex[m.start():]))
+        if prefix_png and cases_png:
+            from PIL import Image
+
+            a = Image.open(io.BytesIO(prefix_png)).convert("RGBA")
+            b = Image.open(io.BytesIO(cases_png)).convert("RGBA")
+            h = max(a.height, b.height)
+            canvas = Image.new("RGBA", (a.width + b.width, h), (0, 0, 0, 0))
+            canvas.paste(a, (0, (h - a.height) // 2))
+            canvas.paste(b, (a.width, (h - b.height) // 2))
+            out = io.BytesIO()
+            canvas.save(out, format="PNG")
+            html_img = (
+                '<img src="data:image/png;base64,'
+                + base64.b64encode(out.getvalue()).decode()
+                + '" style="vertical-align:middle;"/>'
+            )
+            _MATH_CACHE[key] = html_img
+            return html_img
+
+    png = _render_png(_prep(latex))
+    if png is None:
         _MATH_CACHE[key] = None
         return None
+    html_img = (
+        '<img src="data:image/png;base64,'
+        + base64.b64encode(png).decode()
+        + '" style="vertical-align:middle;"/>'
+    )
+    _MATH_CACHE[key] = html_img
+    return html_img
 
 
 _SUBS = [
