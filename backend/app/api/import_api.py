@@ -327,8 +327,12 @@ async def commit(req: ImportCommitRequest, db: AsyncSession = Depends(get_db)):
                     if item.chapter and item.chapter in chapter_map
                     else None
                 ),
-                knowledge_point_ids=[kp_map[n] for n in item.knowledge_points if n in kp_map],
-                question_type_ids=[qt_map[n] for n in item.question_types if n in qt_map],
+                knowledge_point_ids=list(
+                    dict.fromkeys(kp_map[n] for n in item.knowledge_points if n in kp_map)
+                ),
+                question_type_ids=list(
+                    dict.fromkeys(qt_map[n] for n in item.question_types if n in qt_map)
+                ),
                 solutions=[
                     SolutionIn(kind=s.kind, title=s.title, content=s.content)
                     for s in item.solutions
