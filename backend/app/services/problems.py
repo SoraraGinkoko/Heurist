@@ -125,6 +125,8 @@ async def list_problems(
         order = (Problem.wrong_count.desc(), Problem.id.desc())
     elif sort == "done_desc":
         order = (Problem.done_count.desc(), Problem.id.desc())
+    elif sort == "seq_asc":
+        order = (Problem.seq.is_(None), Problem.seq.asc(), Problem.id.asc())
     stmt = (
         select(Problem)
         .where(*conds)

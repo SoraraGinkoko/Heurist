@@ -106,6 +106,7 @@ export interface Problem {
   source_name?: string | null;
   pdf_file?: string | null;
   page_number?: number | null;
+  seq?: number | null;
   answer?: string | null;
   analysis?: string | null;
   review_status: string;

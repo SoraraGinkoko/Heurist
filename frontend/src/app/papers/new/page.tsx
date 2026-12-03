@@ -41,7 +41,7 @@ export default function NewPaperPage() {
   const load = useCallback(() => {
     setLoading(true);
     api.problems
-      .list({ page, page_size: PAGE_SIZE, q: q || undefined, source_name: source || undefined })
+      .list({ page, page_size: PAGE_SIZE, q: q || undefined, source_name: source || undefined, sort: source ? "seq_asc" : undefined })
       .then((r) => {
         setItems(r.items);
         setTotal(r.total);
@@ -77,6 +77,7 @@ export default function NewPaperPage() {
           page_size: 100,
           q: q || undefined,
           source_name: source || undefined,
+          sort: source ? "seq_asc" : undefined,
         });
         all.push(...r.items);
         if (all.length >= r.total || r.items.length === 0) break;
