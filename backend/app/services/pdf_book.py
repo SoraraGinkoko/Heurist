@@ -74,20 +74,36 @@ _CJK = re.compile(r"[\u4e00-\u9fff]")
 
 
 _MATH_SIZE = 10
+_MATH_DPI = 300          # 高分辨率渲染（打印清晰，约 300dpi 足够）
+_MATH_BASE_DPI = 100     # 显示尺寸按 100dpi 时的像素数（px = pt）
 
 
-def _render_png(latex: str) -> bytes | None:
-    """渲染一段 LaTeX 为透明 PNG 字节；失败返回 None。"""
+def _render_png(latex: str) -> tuple[bytes, int, int] | None:
+    """渲染一段 LaTeX 为高分辨率透明 PNG；返回 (png, 显示宽, 显示高)。"""
     try:
         fig = plt.figure(figsize=(0.1, 0.1))
         fig.text(0, 0, f"${latex}$", fontsize=_MATH_SIZE)
         buf = io.BytesIO()
-        fig.savefig(buf, format="png", transparent=True, bbox_inches="tight", pad_inches=0.02, dpi=100)
+        fig.savefig(
+            buf, format="png", transparent=True, bbox_inches="tight", pad_inches=0.02, dpi=_MATH_DPI
+        )
         plt.close(fig)
-        return buf.getvalue()
+        from PIL import Image
+
+        im = Image.open(io.BytesIO(buf.getvalue()))
+        scale = _MATH_BASE_DPI / _MATH_DPI
+        return buf.getvalue(), max(1, round(im.width * scale)), max(1, round(im.height * scale))
     except Exception:  # noqa: BLE001
         plt.close("all")
         return None
+
+
+def _img_tag(png: bytes, w: int, h: int) -> str:
+    return (
+        '<img src="data:image/png;base64,'
+        + base64.b64encode(png).decode()
+        + f'" style="width:{w}px;height:{h}px;vertical-align:middle;"/>'
+    )
 
 
 def _math_img(latex: str) -> str | None:
@@ -101,23 +117,24 @@ def _math_img(latex: str) -> str | None:
     # 分段函数：把「f(x) =」前缀和 cases 分开渲染，再垂直居中拼成一张图
     m = re.search(r"\\begin\{cases\}", latex)
     if m and latex[: m.start()].strip():
-        prefix_png = _render_png(_prep(latex[: m.start()]))
-        cases_png = _render_png(_prep(latex[m.start():]))
-        if prefix_png and cases_png:
+        prefix = _render_png(_prep(latex[: m.start()]))
+        cases = _render_png(_prep(latex[m.start():]))
+        if prefix and cases:
             from PIL import Image
 
-            a = Image.open(io.BytesIO(prefix_png)).convert("RGBA")
-            b = Image.open(io.BytesIO(cases_png)).convert("RGBA")
+            a = Image.open(io.BytesIO(prefix[0])).convert("RGBA")
+            b = Image.open(io.BytesIO(cases[0])).convert("RGBA")
             h = max(a.height, b.height)
             canvas = Image.new("RGBA", (a.width + b.width, h), (0, 0, 0, 0))
             canvas.paste(a, (0, (h - a.height) // 2))
             canvas.paste(b, (a.width, (h - b.height) // 2))
             out = io.BytesIO()
             canvas.save(out, format="PNG")
-            html_img = (
-                '<img src="data:image/png;base64,'
-                + base64.b64encode(out.getvalue()).decode()
-                + '" style="vertical-align:middle;"/>'
+            scale = _MATH_BASE_DPI / _MATH_DPI
+            html_img = _img_tag(
+                out.getvalue(),
+                max(1, round((a.width + b.width) * scale)),
+                max(1, round(h * scale)),
             )
             _MATH_CACHE[key] = html_img
             return html_img
@@ -126,11 +143,7 @@ def _math_img(latex: str) -> str | None:
     if png is None:
         _MATH_CACHE[key] = None
         return None
-    html_img = (
-        '<img src="data:image/png;base64,'
-        + base64.b64encode(png).decode()
-        + '" style="vertical-align:middle;"/>'
-    )
+    html_img = _img_tag(*png)
     _MATH_CACHE[key] = html_img
     return html_img
 
