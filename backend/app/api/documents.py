@@ -438,6 +438,11 @@ async def _run_answer_book(task_id: str, document_id: int) -> None:
                             }
                         )
 
+            if not problems:
+                raise ValueError(
+                    "该文档还没有题目：请先『提取题目』并确认入库，再生成答案册"
+                )
+
             total = len(problems)
             task["total"] = total
             entries: list[dict] = []

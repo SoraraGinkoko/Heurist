@@ -22,6 +22,7 @@ class ImportProblem(BaseModel):
 
 
 class ImportCommitRequest(BaseModel):
+    document_id: int | None = None
     source_name: str | None = None
     pdf_file: str | None = None
     problems: list[ImportProblem]

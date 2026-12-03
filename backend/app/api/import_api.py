@@ -8,11 +8,11 @@ from pathlib import Path
 
 import pymupdf
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
-from app.models import Chapter, KnowledgePoint, Problem, QuestionType
+from app.models import Chapter, Document, KnowledgePoint, Problem, QuestionType
 from app.schemas.import_ import ImportCommitRequest
 from app.schemas.problem import ProblemCreate, SolutionIn
 from app.services.import_pipeline import analyze_markdown, analyze_pdf, flatten
@@ -247,6 +247,12 @@ def _is_valid_content(content: str) -> bool:
 
 @router.post("/commit")
 async def commit(req: ImportCommitRequest, db: AsyncSession = Depends(get_db)):
+    """提交即定稿：该来源的题 = 本次提交的这批。
+
+    - 删除该来源里「不在本批次」的旧题（deleted）
+    - 本批次：同源已有→跳过；跨源命中→跳过+关联；否则新建
+    - 回写文档的 problems_json（答案册的唯一真相）
+    """
     from app.services.answer_resolve import find_bank_match_by_content
     from app.services.dedup import normalize
 
@@ -254,18 +260,44 @@ async def commit(req: ImportCommitRequest, db: AsyncSession = Depends(get_db)):
     qt_map = {t.name: t.id for t in (await db.scalars(select(QuestionType))).all()}
     chapter_map = {c.name: c for c in (await db.scalars(select(Chapter))).all()}
 
-    # 查重题库：有同题直接关联（跳过），不再重复入库；只新建题库里没有的
+    # 本批次（归一化去重保序）
+    batch: dict[str, object] = {}
+    for item in req.problems:
+        if not _is_valid_content(item.content):
+            continue
+        key = normalize(item.content)
+        if key and key not in batch:
+            batch[key] = item
+
+    # 1) 清理：删除该来源里不在本批次的旧题
+    deleted = 0
+    if req.source_name:
+        rows = (
+            await db.execute(
+                select(Problem.id, Problem.content).where(Problem.source_name == req.source_name)
+            )
+        ).all()
+        for pid, content in rows:
+            if normalize(content or "") not in batch:
+                await db.execute(delete(Problem).where(Problem.id == pid))
+                deleted += 1
+
+    # 2) 剩余（已在本源的批次题）→ 跳过
+    remaining: set[str] = set()
+    if req.source_name:
+        rows = (
+            await db.execute(
+                select(Problem.content).where(Problem.source_name == req.source_name)
+            )
+        ).all()
+        remaining = {normalize(r[0] or "") for r in rows}
+
     created = 0
     skipped = 0
     linked = 0
     created_ids: list[int] = []
-    created_keys: set[str] = set()
-    for idx, item in enumerate(req.problems, 1):
-        if not _is_valid_content(item.content):
-            skipped += 1
-            continue
-        key = normalize(item.content)
-        if key in created_keys:
+    for idx, (key, item) in enumerate(batch.items(), 1):
+        if key in remaining:
             skipped += 1
             continue
         match = await find_bank_match_by_content(db, item.content)
@@ -304,11 +336,23 @@ async def commit(req: ImportCommitRequest, db: AsyncSession = Depends(get_db)):
                 ],
             )
             problem = await create_problem(db, data)
-            created_keys.add(key)
             created_ids.append(problem.id)
             created += 1
         except Exception:  # noqa: BLE001
             logger.exception("导入单题失败")
             skipped += 1
 
-    return {"created": created, "skipped": skipped, "linked": linked, "problem_ids": created_ids}
+    # 3) 回写 problems_json = 本批次（答案册唯一真相）
+    if req.document_id:
+        doc = await db.get(Document, req.document_id)
+        if doc is not None:
+            doc.problems_json = [item.model_dump() for _, item in batch.items()]
+
+    await db.commit()
+    return {
+        "created": created,
+        "skipped": skipped,
+        "linked": linked,
+        "deleted": deleted,
+        "problem_ids": created_ids,
+    }

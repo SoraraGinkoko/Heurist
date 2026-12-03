@@ -300,7 +300,7 @@ export const api = {
   },
   import: {
     commit: (data: Record<string, unknown>) =>
-      request<{ created: number; skipped: number; linked: number; problem_ids: number[] }>("/import/commit", {
+      request<{ created: number; skipped: number; linked: number; deleted: number; problem_ids: number[] }>("/import/commit", {
         method: "POST",
         body: JSON.stringify(data),
       }),

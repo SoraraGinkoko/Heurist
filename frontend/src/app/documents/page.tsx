@@ -210,16 +210,25 @@ export default function DocumentsPage() {
 
   const commitProblems = async () => {
     if (problems.length === 0) return;
+    if (
+      !confirm(
+        `确认入库这 ${problems.length} 题？\n\n注意：该来源（${docTitle || "资料导入"}）中不属于本次提交的题，会从题库删除。`,
+      )
+    )
+      return;
     setCommitting(true);
     setError(null);
     try {
       const r = await api.import.commit({
+        document_id: docId,
         source_name: docTitle || "资料导入",
         pdf_file: docTitle,
         page_images: [],
         problems,
       });
-      setMsg(`新入库 ${r.created} 题，关联题库已有 ${r.linked} 题`);
+      setMsg(
+        `新入库 ${r.created} 题，关联题库已有 ${r.linked} 题，清理旧题 ${r.deleted} 题`,
+      );
       setProblems([]);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
