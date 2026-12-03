@@ -42,9 +42,26 @@ img { vertical-align: middle; }
 """
 
 
+def _cases_to_substack(latex: str) -> str:
+    """把 \\begin{cases}...\\end{cases} 转成 mathtext 支持的 \\left\\{\\substack{..}\\right.。"""
+
+    def repl(m: re.Match) -> str:
+        rows = [r.strip() for r in m.group(1).split(r"\\") if r.strip()]
+        out = []
+        for row in rows:
+            parts = [p.strip() for p in row.split("&")]
+            out.append(r"\ ".join(p for p in parts if p))
+        return r"\left\{\substack{" + r" \\ ".join(out) + r"}\right."
+
+    return re.sub(r"\\begin\{cases\}([\s\S]*?)\\end\{cases\}", repl, latex)
+
+
 def _prep(latex: str) -> str:
     """把常见简写补全、去掉 mathtext 不支持的排版命令。"""
     t = re.sub(r"\\(displaystyle|textstyle|scriptstyle|scriptscriptstyle)", "", latex)
+    t = _cases_to_substack(t)
+    # \bigg| \Big| \big| 等 → 普通竖线（mathtext 不支持可变大小的竖线）
+    t = re.sub(r"\\(?:bigg|Bigg|big|Big)\|", "|", t)
     t = re.sub(r"\\([dt]?)frac(\d)(\d)", r"\\\1frac{\2}{\3}", t)
     return t
 
