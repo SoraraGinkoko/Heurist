@@ -227,7 +227,7 @@ export default function DocumentsPage() {
         problems,
       });
       setMsg(
-        `新入库 ${r.created} 题，关联题库已有 ${r.linked} 题，清理旧题 ${r.deleted} 题`,
+        `新入库 ${r.created} 题，关联题库已有 ${r.linked} 题（其中补全答案/解析 ${r.filled} 题），清理旧题 ${r.deleted} 题`,
       );
       setProblems([]);
     } catch (e) {

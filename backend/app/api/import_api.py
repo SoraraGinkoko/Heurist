@@ -282,27 +282,45 @@ async def commit(req: ImportCommitRequest, db: AsyncSession = Depends(get_db)):
                 await db.execute(delete(Problem).where(Problem.id == pid))
                 deleted += 1
 
-    # 2) 剩余（已在本源的批次题）→ 跳过
-    remaining: set[str] = set()
+    # 2) 本源已存在的题（跳过 + 补全）
+    same_source: dict[str, Problem] = {}
     if req.source_name:
-        rows = (
-            await db.execute(
-                select(Problem.content).where(Problem.source_name == req.source_name)
-            )
-        ).all()
-        remaining = {normalize(r[0] or "") for r in rows}
+        for p in (
+            await db.scalars(select(Problem).where(Problem.source_name == req.source_name))
+        ).all():
+            same_source[normalize(p.content or "")] = p
 
     created = 0
     skipped = 0
     linked = 0
+    filled_count = 0
     created_ids: list[int] = []
+
+    def _fill(problem: Problem, item) -> bool:
+        """旧题缺答案/解析、新题有 → 补上（不覆盖已有内容）。"""
+        changed = False
+        if item.answer and not (problem.answer or "").strip():
+            problem.answer = item.answer
+            changed = True
+        if item.analysis and not (problem.analysis or "").strip():
+            problem.analysis = item.analysis
+            changed = True
+        if changed:
+            db.add(problem)
+        return changed
+
     for idx, (key, item) in enumerate(batch.items(), 1):
-        if key in remaining:
+        same = same_source.get(key)
+        if same is not None:
+            if _fill(same, item):
+                filled_count += 1
             skipped += 1
             continue
         match = await find_bank_match_by_content(db, item.content)
         if match is not None:
             linked += 1
+            if _fill(match, item):
+                filled_count += 1
             skipped += 1
             continue
         try:
@@ -358,5 +376,6 @@ async def commit(req: ImportCommitRequest, db: AsyncSession = Depends(get_db)):
         "skipped": skipped,
         "linked": linked,
         "deleted": deleted,
+        "filled": filled_count,
         "problem_ids": created_ids,
     }
