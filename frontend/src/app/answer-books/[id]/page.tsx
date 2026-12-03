@@ -16,6 +16,7 @@ interface Item {
   analysis: string | null;
   source: string | null;
   is_wrong: boolean;
+  is_wrong_recent: boolean;
 }
 
 interface Book {
@@ -55,7 +56,14 @@ export default function AnswerBookDetailPage() {
       }
       setBook((b) =>
         b
-          ? { ...b, items: b.items.map((x) => (x.id === it.id ? { ...x, is_wrong: !x.is_wrong } : x)) }
+          ? {
+              ...b,
+              items: b.items.map((x) =>
+                x.id === it.id
+                  ? { ...x, is_wrong: !x.is_wrong, is_wrong_recent: !it.is_wrong }
+                  : x,
+              ),
+            }
           : b,
       );
     } catch (e) {
@@ -65,8 +73,13 @@ export default function AnswerBookDetailPage() {
 
   const startCheck = () => {
     setChecking(true);
-    setWrongSet(new Set());
     setMsg(null);
+    // 把「本次已加入错题集」的题预勾选上，避免重复勾
+    const pre = new Set<number>();
+    for (const it of book?.items ?? []) {
+      if (it.problem_id && it.is_wrong_recent) pre.add(it.problem_id);
+    }
+    setWrongSet(pre);
   };
 
   const cancelCheck = () => {

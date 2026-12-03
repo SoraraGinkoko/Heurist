@@ -45,9 +45,25 @@ async def get_book(book_id: int, db: AsyncSession = Depends(get_db)):
         if pids
         else {}
     )
-    wrong_ids = set(
-        (await db.scalars(select(WrongProblem.problem_id).where(WrongProblem.problem_id.in_(pids)))).all()
-    ) if pids else set()
+    wrong_rows = (
+        (
+            await db.execute(
+                select(WrongProblem.problem_id, WrongProblem.created_at).where(
+                    WrongProblem.problem_id.in_(pids)
+                )
+            )
+        ).all()
+        if pids
+        else []
+    )
+    wrong_ids = {row[0] for row in wrong_rows}
+    # 「本次」加入错题集：错题记录晚于本答案册生成时间
+    recent_ids: set[int] = set()
+    for pid, created in wrong_rows:
+        if pid is None or created is None:
+            continue
+        if book.created_at is None or created >= book.created_at:
+            recent_ids.add(pid)
 
     items = [
         {
@@ -59,6 +75,7 @@ async def get_book(book_id: int, db: AsyncSession = Depends(get_db)):
             "analysis": it.analysis,
             "source": it.source,
             "is_wrong": it.problem_id in wrong_ids,
+            "is_wrong_recent": it.problem_id in recent_ids,
         }
         for it in book.items
     ]

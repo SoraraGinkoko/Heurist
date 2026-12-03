@@ -395,6 +395,7 @@ export const api = {
           analysis: string | null;
           source: string | null;
           is_wrong: boolean;
+          is_wrong_recent: boolean;
         }[];
       }>(`/answer-books/${id}`),
     check: (id: number, wrongProblemIds: number[]) =>
