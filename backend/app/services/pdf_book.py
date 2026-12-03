@@ -262,9 +262,9 @@ h1 { font-size: 18pt; text-align: center; margin: 0 0 6px 0; }
 .bq { margin: 0 0 12px 0; }
 .bno { color: #1f4e79; font-weight: bold; margin-bottom: 3px; }
 .qtext { white-space: pre-wrap; }
-.fill { border-bottom: 1px solid #999; height: 1.5em; margin: 8px 0 2px 0; }
-.solve { border: 1px dashed #ccc; height: 200px; margin: 6px 0; }
-.choice { height: 0.35em; }
+.fill { border-bottom: 1px solid #999; margin: 8px 0 2px 0; }
+.gap { line-height: 2.2; }
+p { margin: 0; }
 """
 
 _FILL_RE = re.compile(r"_{2,}|\\_")
@@ -286,11 +286,14 @@ def build_blank_paper(title: str, items: list[dict]) -> bytes:
     for it in items:
         content = it.get("content") or ""
         kind = _space_kind(content)
-        space = {
-            "fill": '<div class="fill"></div>',
-            "choice": '<div class="choice"></div>',
-            "solve": '<div class="solve"></div>',
-        }[kind]
+        # 用可流动的空段落留白（固定高度 div 会导致 Story 跨页截断）
+        if kind == "fill":
+            space = '<p class="fill">&nbsp;</p>'
+        elif kind == "choice":
+            space = ""
+        else:
+            # 约 1/5 页的答题空
+            space = '<p class="gap">&nbsp;</p>' * 7
         blocks.append(
             f'<div class="bq"><div class="bno">第 {it["index"]} 题</div>'
             f'<div class="qtext">{rich(content) or "（题干缺失）"}</div>{space}</div>'
