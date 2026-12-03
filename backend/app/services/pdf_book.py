@@ -74,17 +74,17 @@ def _math_img(latex: str) -> str | None:
     if _CJK.search(latex):
         return None
     latex = _prep(latex)
-    key = (latex, 14)
+    key = (latex, 11)
     if key in _MATH_CACHE:
         return _MATH_CACHE[key]
     try:
         fig = plt.figure(figsize=(0.1, 0.1))
-        fig.text(0, 0, f"${latex}$", fontsize=14)
+        fig.text(0, 0, f"${latex}$", fontsize=11)
         buf = io.BytesIO()
         fig.savefig(buf, format="png", transparent=True, bbox_inches="tight", pad_inches=0.02, dpi=100)
         plt.close(fig)
         b64 = base64.b64encode(buf.getvalue()).decode()
-        html_img = f'<img src="data:image/png;base64,{b64}" style="height:1.25em;"/>'
+        html_img = f'<img src="data:image/png;base64,{b64}" style="vertical-align:middle;"/>'
         _MATH_CACHE[key] = html_img
         return html_img
     except Exception:  # noqa: BLE001
