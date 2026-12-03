@@ -38,6 +38,7 @@ export interface ProblemFilters {
   page?: number;
   page_size?: number;
   q?: string;
+  source_name?: string | null;
   subject_id?: number | null;
   chapter_id?: number | null;
   knowledge_point_id?: number | null;
@@ -48,6 +49,7 @@ export interface ProblemFilters {
   strategy_analyzed?: boolean | null;
   has_answer?: boolean | null;
   strategy_status?: string | null;
+  sort?: string | null;
 }
 
 export const api = {
@@ -59,6 +61,7 @@ export const api = {
       });
       return request<ProblemList>(`/problems?${qs.toString()}`);
     },
+    sources: () => request<{ source_name: string; count: number }[]>("/problems/sources"),
     get: (id: number) => request<Problem>(`/problems/${id}`),
     create: (data: Record<string, unknown>) =>
       request<Problem>("/problems", { method: "POST", body: JSON.stringify(data) }),
@@ -389,12 +392,71 @@ export const api = {
           is_wrong: boolean;
         }[];
       }>(`/answer-books/${id}`),
+    check: (id: number, wrongProblemIds: number[]) =>
+      request<{ checked: number; wrong: number; paper_id: number | null }>(
+        `/answer-books/${id}/check`,
+        { method: "POST", body: JSON.stringify({ wrong_problem_ids: wrongProblemIds }) },
+      ),
     remove: (id: number) => request<void>(`/answer-books/${id}`, { method: "DELETE" }),
     bulkDelete: (ids: number[]) =>
       request<{ deleted: number }>("/answer-books/bulk-delete", {
         method: "POST",
         body: JSON.stringify({ ids }),
       }),
+  },
+  papers: {
+    list: () =>
+      request<
+        { id: number; title: string; count: number; done_count: number; created_at: string }[]
+      >("/papers"),
+    get: (id: number) =>
+      request<{
+        id: number;
+        title: string;
+        count: number;
+        done_count: number;
+        created_at: string;
+        items: {
+          id: number;
+          seq: number;
+          problem_id: number;
+          content: string | null;
+          source_name: string | null;
+          answer: string | null;
+        }[];
+      }>(`/papers/${id}`),
+    create: (title: string, problemIds: number[]) =>
+      request<{ id: number }>("/papers", {
+        method: "POST",
+        body: JSON.stringify({ title, problem_ids: problemIds }),
+      }),
+    rename: (id: number, title: string) =>
+      request<{ ok: boolean }>(`/papers/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ title }),
+      }),
+    remove: (id: number) => request<{ ok: boolean }>(`/papers/${id}`, { method: "DELETE" }),
+    addItems: (id: number, problemIds: number[]) =>
+      request<{ added: number; count: number }>(`/papers/${id}/items`, {
+        method: "POST",
+        body: JSON.stringify({ problem_ids: problemIds }),
+      }),
+    removeItem: (id: number, itemId: number) =>
+      request<{ ok: boolean }>(`/papers/${id}/items/${itemId}`, { method: "DELETE" }),
+    blankPdfAsync: (id: number) =>
+      request<{ task_id: string }>(`/papers/${id}/blank-pdf-async`, { method: "POST" }),
+    answerBookAsync: (id: number) =>
+      request<{ task_id: string }>(`/papers/${id}/answer-book-async`, { method: "POST" }),
+    taskProgress: (id: number, taskId: string) =>
+      request<{
+        status: string;
+        progress: number;
+        stage: string;
+        pdf_url: string | null;
+        book_id?: number | null;
+        count: number;
+        error: string | null;
+      }>(`/papers/${id}/task/${taskId}`),
   },
   wrong: {
     list: () =>

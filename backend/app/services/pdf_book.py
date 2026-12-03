@@ -43,8 +43,9 @@ img { vertical-align: middle; }
 
 
 def _prep(latex: str) -> str:
-    """把常见简写补全，便于渲染。"""
-    t = re.sub(r"\\([dt]?)frac(\d)(\d)", r"\\\1frac{\2}{\3}", latex)
+    """把常见简写补全、去掉 mathtext 不支持的排版命令。"""
+    t = re.sub(r"\\(displaystyle|textstyle|scriptstyle|scriptscriptstyle)", "", latex)
+    t = re.sub(r"\\([dt]?)frac(\d)(\d)", r"\\\1frac{\2}{\3}", t)
     return t
 
 
@@ -248,4 +249,74 @@ def build_answer_book(
         doc.subset_fonts()
     except Exception:  # noqa: BLE001
         logger.exception("字体子集化失败")
+    return doc.tobytes()
+
+
+# ---------- 空白卷（练习卷，只含题干 + 答题空间） ----------
+
+_BLANK_CSS = """
+@font-face { font-family: "cjk"; src: url("simhei.ttf"); }
+body { font-family: "cjk", sans-serif; font-size: 11pt; line-height: 1.6; color: #222; }
+h1 { font-size: 18pt; text-align: center; margin: 0 0 6px 0; }
+.center { text-align: center; color: #666; font-size: 9.5pt; margin-bottom: 10px; }
+.bq { margin: 0 0 12px 0; }
+.bno { color: #1f4e79; font-weight: bold; margin-bottom: 3px; }
+.qtext { white-space: pre-wrap; }
+.fill { border-bottom: 1px solid #999; height: 1.5em; margin: 8px 0 2px 0; }
+.solve { border: 1px dashed #ccc; height: 200px; margin: 6px 0; }
+.choice { height: 0.35em; }
+"""
+
+_FILL_RE = re.compile(r"_{2,}|\\_")
+_CHOICE_RE = re.compile(r"[（(]\s*[A-D]\s*[)）]")
+
+
+def _space_kind(content: str) -> str:
+    """按题型决定留白：填空→横线，选择→几乎不留，其余（解答）→ 大方框。"""
+    if _FILL_RE.search(content or ""):
+        return "fill"
+    if _CHOICE_RE.search(content or ""):
+        return "choice"
+    return "solve"
+
+
+def build_blank_paper(title: str, items: list[dict]) -> bytes:
+    """items: [{index, content}]；生成只含题干、按题型留答题空的空白卷。"""
+    blocks = []
+    for it in items:
+        content = it.get("content") or ""
+        kind = _space_kind(content)
+        space = {
+            "fill": '<div class="fill"></div>',
+            "choice": '<div class="choice"></div>',
+            "solve": '<div class="solve"></div>',
+        }[kind]
+        blocks.append(
+            f'<div class="bq"><div class="bno">第 {it["index"]} 题</div>'
+            f'<div class="qtext">{rich(content) or "（题干缺失）"}</div>{space}</div>'
+        )
+
+    html_doc = (
+        f"<html><body><h1>{html.escape(title)}</h1>"
+        f'<p class="center">空白卷（共 {len(items)} 题）</p>' + "".join(blocks) + "</body></html>"
+    )
+
+    story = pymupdf.Story(html_doc, user_css=_BLANK_CSS, archive=_FONT_DIR)
+    out = io.BytesIO()
+    writer = pymupdf.DocumentWriter(out)
+    mediabox = pymupdf.paper_rect("a4")
+    where = mediabox + (36, 36, -36, -36)
+    more = 1
+    while more:
+        page = writer.begin_page(mediabox)
+        more, _ = story.place(where)
+        story.draw(page)
+        writer.end_page()
+    writer.close()
+
+    doc = pymupdf.open(stream=out.getvalue(), filetype="pdf")
+    try:
+        doc.subset_fonts()
+    except Exception:  # noqa: BLE001
+        pass
     return doc.tobytes()

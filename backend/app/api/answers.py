@@ -133,3 +133,53 @@ async def bulk_delete_books(data: BulkDeleteIn, db: AsyncSession = Depends(get_d
     res = await db.execute(delete(AnswerBook).where(AnswerBook.id.in_(data.ids)))
     await db.commit()
     return {"deleted": res.rowcount or 0}
+
+class AnswerBookCheck(BaseModel):
+    wrong_problem_ids: list[int] = []
+
+
+@router.post("/answer-books/{book_id}/check")
+async def check_answer_book(
+    book_id: int, data: AnswerBookCheck, db: AsyncSession = Depends(get_db)
+):
+    """核对提交：整卷每题 done_count+1；勾错的 wrong_count+1 并入错题本；试卷答案册再给 paper.done_count+1。"""
+    book = await db.scalar(
+        select(AnswerBook).options(selectinload(AnswerBook.items)).where(AnswerBook.id == book_id)
+    )
+    if book is None:
+        raise HTTPException(status_code=404, detail="答案册不存在")
+
+    pids = [it.problem_id for it in book.items if it.problem_id]
+    wrong = set(data.wrong_problem_ids)
+    wrong_pids = [pid for pid in pids if pid in wrong]
+
+    if pids:
+        await db.execute(
+            update(Problem)
+            .where(Problem.id.in_(pids))
+            .values(done_count=func.coalesce(Problem.done_count, 0) + 1)
+        )
+    if wrong_pids:
+        await db.execute(
+            update(Problem)
+            .where(Problem.id.in_(wrong_pids))
+            .values(wrong_count=func.coalesce(Problem.wrong_count, 0) + 1)
+        )
+        existing = set(
+            (
+                await db.scalars(
+                    select(WrongProblem.problem_id).where(WrongProblem.problem_id.in_(wrong_pids))
+                )
+            ).all()
+        )
+        for pid in wrong_pids:
+            if pid not in existing:
+                db.add(WrongProblem(problem_id=pid))
+    if book.paper_id:
+        await db.execute(
+            update(Paper)
+            .where(Paper.id == book.paper_id)
+            .values(done_count=func.coalesce(Paper.done_count, 0) + 1)
+        )
+    await db.commit()
+    return {"checked": len(pids), "wrong": len(wrong_pids), "paper_id": book.paper_id}

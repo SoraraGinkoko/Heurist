@@ -28,6 +28,7 @@ export default function ProblemsPage() {
   const [qtId, setQtId] = useState<number | "">("");
   const [difficulty, setDifficulty] = useState<number | "">("");
   const [reviewStatus, setReviewStatus] = useState("");
+  const [sort, setSort] = useState("");
   const [isFavorite, setIsFavorite] = useState<"all" | "true" | "false">("all");
   const [strategyStatus, setStrategyStatus] = useState<
     "" | "not_analyzed" | "analyzed" | "ineligible"
@@ -68,13 +69,14 @@ export default function ProblemsPage() {
         review_status: reviewStatus || undefined,
         is_favorite: isFavorite === "all" ? undefined : isFavorite === "true",
         strategy_status: strategyStatus || undefined,
+        sort: sort || undefined,
       })
       .then((r) => {
         setItems(r.items);
         setTotal(r.total);
       })
       .catch((e) => setError(e.message));
-  }, [page, q, subjectId, chapterId, kpId, qtId, difficulty, reviewStatus, isFavorite, strategyStatus]);
+  }, [page, q, subjectId, chapterId, kpId, qtId, difficulty, reviewStatus, isFavorite, strategyStatus, sort]);
 
   useEffect(() => {
     load();
@@ -252,12 +254,14 @@ export default function ProblemsPage() {
               <th className="px-4 py-2">科目/章节</th>
               <th className="px-4 py-2">难度</th>
               <th className="px-4 py-2">状态</th>
+              <th className="cursor-pointer px-4 py-2" onClick={() => { setSort(sort === "done_desc" ? "" : "done_desc"); resetPage(); }}>做过{sort === "done_desc" ? " ↓" : ""}</th>
+              <th className="cursor-pointer px-4 py-2" onClick={() => { setSort(sort === "wrong_desc" ? "" : "wrong_desc"); resetPage(); }}>错过{sort === "wrong_desc" ? " ↓" : ""}</th>
               <th className="px-4 py-2">来源</th>
             </tr>
           </thead>
           <tbody>
             {items.length === 0 ? (
-              <tr><td colSpan={6} className="px-4 py-8 text-center text-muted">暂无题目</td></tr>
+              <tr><td colSpan={8} className="px-4 py-8 text-center text-muted">暂无题目</td></tr>
             ) : (
               items.map((p) => (
                 <tr key={p.id} className="border-b border-line hover:bg-canvas">
@@ -293,6 +297,8 @@ export default function ProblemsPage() {
                   </td>
                   <td className="px-4 py-3">{p.difficulty}</td>
                   <td className="px-4 py-3">{REVIEW_LABELS[p.review_status] ?? p.review_status}</td>
+                  <td className="px-4 py-3">{p.done_count ?? 0}</td>
+                  <td className="px-4 py-3">{p.wrong_count ?? 0}</td>
                   <td className="px-4 py-3 text-muted">{p.source_name ?? "—"}</td>
                 </tr>
               ))

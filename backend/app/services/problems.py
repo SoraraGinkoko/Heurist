@@ -60,6 +60,7 @@ async def list_problems(
     page: int = 1,
     page_size: int = 20,
     q: str | None = None,
+    source_name: str | None = None,
     subject_id: int | None = None,
     chapter_id: int | None = None,
     knowledge_point_id: int | None = None,
@@ -70,6 +71,7 @@ async def list_problems(
     strategy_analyzed: bool | None = None,
     has_answer: bool | None = None,
     strategy_status: str | None = None,
+    sort: str | None = None,
 ):
     conds = []
     if q:
@@ -82,6 +84,8 @@ async def list_problems(
                 Problem.answer.ilike(like),
             )
         )
+    if source_name is not None:
+        conds.append(Problem.source_name == source_name)
     if subject_id is not None:
         conds.append(Problem.subject_id == subject_id)
     if chapter_id is not None:
@@ -116,11 +120,16 @@ async def list_problems(
 
     total = (await session.scalar(select(func.count()).select_from(Problem).where(*conds))) or 0
     offset = (page - 1) * page_size
+    order = (Problem.updated_at.desc(), Problem.id.desc())
+    if sort == "wrong_desc":
+        order = (Problem.wrong_count.desc(), Problem.id.desc())
+    elif sort == "done_desc":
+        order = (Problem.done_count.desc(), Problem.id.desc())
     stmt = (
         select(Problem)
         .where(*conds)
         .options(*_LOAD_OPTS)
-        .order_by(Problem.updated_at.desc(), Problem.id.desc())
+        .order_by(*order)
         .offset(offset)
         .limit(page_size)
     )

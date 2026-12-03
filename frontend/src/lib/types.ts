@@ -110,6 +110,8 @@ export interface Problem {
   analysis?: string | null;
   review_status: string;
   is_favorite: boolean;
+  done_count?: number;
+  wrong_count?: number;
   note?: string | null;
   strategy_analyzed?: boolean;
   strategy_analyzed_at?: string | null;

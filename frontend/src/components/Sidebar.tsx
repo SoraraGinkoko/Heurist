@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -7,6 +7,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 const nav = [
   { href: "/", label: "Dashboard" },
   { href: "/problems", label: "题库" },
+  { href: "/papers", label: "试卷" },
   { href: "/problems/new", label: "新建题目" },
   { href: "/documents", label: "资料导入" },
   { href: "/answer-books", label: "答案册" },

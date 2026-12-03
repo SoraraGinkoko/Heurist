@@ -17,6 +17,7 @@ async def list_problems(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     q: str | None = None,
+    source_name: str | None = None,
     subject_id: int | None = None,
     chapter_id: int | None = None,
     knowledge_point_id: int | None = None,
@@ -27,6 +28,7 @@ async def list_problems(
     strategy_analyzed: bool | None = None,
     has_answer: bool | None = None,
     strategy_status: str | None = None,
+    sort: str | None = None,
     db: AsyncSession = Depends(get_db),
 ):
     total, items = await problem_service.list_problems(
@@ -34,6 +36,7 @@ async def list_problems(
         page=page,
         page_size=page_size,
         q=q,
+        source_name=source_name,
         subject_id=subject_id,
         chapter_id=chapter_id,
         knowledge_point_id=knowledge_point_id,
@@ -44,6 +47,7 @@ async def list_problems(
         strategy_analyzed=strategy_analyzed,
         has_answer=has_answer,
         strategy_status=strategy_status,
+        sort=sort,
     )
     return {"total": total, "items": items}
 
@@ -127,6 +131,22 @@ async def dedupe_delete(data: DedupeDeleteIn, db: AsyncSession = Depends(get_db)
         await problem_service.delete_problem(db, problem)
         deleted += 1
     return {"deleted": deleted}
+
+
+@router.get("/sources")
+async def list_sources(db: AsyncSession = Depends(get_db)):
+    """列出来源（source_name）与题数，供组卷按来源一键选题。"""
+    from sqlalchemy import func
+
+    rows = (
+        await db.execute(
+            select(Problem.source_name, func.count())
+            .where(Problem.source_name.is_not(None))
+            .group_by(Problem.source_name)
+            .order_by(func.count().desc())
+        )
+    ).all()
+    return [{"source_name": s, "count": c} for s, c in rows]
 
 
 @router.get("/{problem_id}", response_model=ProblemOut)

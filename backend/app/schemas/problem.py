@@ -86,6 +86,8 @@ class ProblemOut(BaseModel):
     analysis: str | None
     review_status: str
     is_favorite: bool
+    done_count: int = 0
+    wrong_count: int = 0
     note: str | None
     strategy_analyzed: bool = False
     strategy_analyzed_at: datetime | None = None

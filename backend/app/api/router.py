@@ -5,6 +5,7 @@ from app.api import (
     documents,
     import_api,
     knowledge,
+    papers,
     problems,
     settings_api,
     solve,
@@ -21,4 +22,5 @@ api_router.include_router(settings_api.router, prefix="/settings", tags=["settin
 api_router.include_router(documents.router, prefix="/documents", tags=["documents"])
 api_router.include_router(knowledge.router, prefix="/knowledge", tags=["knowledge"])
 api_router.include_router(solve.router, prefix="/solve", tags=["solve"])
+api_router.include_router(papers.router, prefix="/papers", tags=["papers"])
 api_router.include_router(answers.router, prefix="", tags=["answers"])
