@@ -21,7 +21,7 @@ _FONT_DIR = "C:/Windows/Fonts"
 _INLINE = re.compile(r"\$\$(.+?)\$\$|\\\[(.+?)\\\]|\$(.+?)\$|\\\((.+?)\\\)", re.S)
 
 CSS = """
-@font-face { font-family: "cjk"; src: url("simhei.ttf"); }
+@font-face { font-family: "cjk"; src: url("simsun.ttc"); }
 body { font-family: "cjk", sans-serif; font-size: 10.5pt; line-height: 1.6; color: #222; }
 h1 { font-size: 20pt; text-align: center; margin: 0 0 8px 0; }
 h2 { font-size: 12pt; margin: 14px 0 6px 0; color: #1f4e79; }
@@ -255,7 +255,7 @@ def build_answer_book(
 # ---------- 空白卷（练习卷，只含题干 + 答题空间） ----------
 
 _BLANK_CSS = """
-@font-face { font-family: "cjk"; src: url("simhei.ttf"); }
+@font-face { font-family: "cjk"; src: url("simsun.ttc"); }
 body { font-family: "cjk", sans-serif; font-size: 10pt; line-height: 1.55; color: #222; }
 h1 { font-size: 16pt; text-align: center; margin: 0 0 4px 0; }
 .center { text-align: center; color: #666; font-size: 9pt; margin-bottom: 8px; }
