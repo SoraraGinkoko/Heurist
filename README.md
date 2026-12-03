@@ -6,12 +6,16 @@
 
 ## 功能
 
-- **资料导入**：上传 PDF/Markdown → 自动分块（题目 / 解答 / 方法 / 定义 / 定理 / 公式）→ 按「内容构成」驱动后续处理
-- **题库**：题目增删改查、去重扫描、章节/科目/知识点/题型筛选
+- **资料导入**：上传 PDF/Markdown → MinerU/PyMuPDF 解析 → 自动分块（题目 / 解答 / 方法 / 定义 / 定理 / 公式）→ 按「内容构成」驱动后续处理
+- **智能提取**：全文物理分窗 → LLM 一次性产出题目与讲义；识别时自动查重题库，命中即关联现有题目
+- **提交即定稿**：确认入库时删除该来源中未提交的旧题、回写提取结果，保证「题库 = 你最后保留的那批」
+- **题库**：增删改查（单题 / 批量）、去重扫描、按章节/科目/知识点/题型/来源/难度筛选、按做过/错过排序
+- **组卷**：按来源一键、按筛选批量、手动勾选快速选题成卷，生成**空白练习卷 PDF**（按题型留白答题）与**答案册 PDF**
+- **核对统计**：答案册逐题核对（默认全对、只勾错），提交后整卷累计「做过」、勾错计入「错过」并入错题集
 - **策略库**：三级抽象（通用/特定/单题）、同义归并、证据（讲义 3 / 例题 1）、AI 审核
 - **知识体系**：数学二知识点树 + 内容条目（定义/定理/公式/常见形式）
 - **AI 解题**：识别题型 → 检索策略库 → 按策略分步解答（含自检），支持持久化与重新生成
-- **答案册**：按试卷顺序生成 PDF（首页答案速查 + 逐题详细解析），存档可回看
+- **答案册**：按题目顺序生成 PDF（首页答案速查 + 逐题详细解析），存档可回看
 - **错题集**：答案册里一键勾选错题
 - **LLM 配置**：运行时切换模型 / 阈值，记录 token 与费用
 
@@ -22,6 +26,8 @@
 - 数据库：SQLite（零配置）；`docker-compose.yml` 预留 PostgreSQL 16 + pgvector
 - LLM：OpenAI 兼容接口（默认 DeepSeek）
 - PDF 解析：MinerU（可选，无模型时回退到 PyMuPDF 文本提取）
+- PDF 生成：PyMuPDF `Story` + 宋体；公式用 matplotlib mathtext 渲染成内嵌图片
+- 查重：归一化 + SimHash（字符 3-gram + 海明距离）
 
 ## 快速启动
 
@@ -54,29 +60,33 @@ npm run dev
 
 浏览器打开 http://localhost:3000
 
+> Windows 一键启停：仓库根目录的 `start.bat` / `stop.bat` / `status.bat`。
+
 ## 目录结构
 
 ```
-MyHeurist/
+Heurist/
 ├── backend/
 │   ├── app/
 │   │   ├── main.py            # FastAPI 入口
-│   │   ├── api/               # 路由（documents/techniques/problems/solve/answers/…）
+│   │   ├── api/               # 路由（documents/papers/problems/techniques/solve/answers/…）
 │   │   ├── models/            # SQLAlchemy 模型
 │   │   ├── schemas/           # Pydantic 校验
-│   │   ├── services/          # 业务逻辑（分块/策略/解题/答案册/LLM…）
+│   │   ├── services/          # 业务逻辑（分块/提取/策略/解题/答案册/PDF/查重…）
 │   │   └── seed/              # 数学二种子数据
 │   ├── alembic/               # 数据库迁移
 │   ├── scripts/               # 功能测试脚本
 │   └── requirements.txt
 ├── frontend/
 │   └── src/
-│       ├── app/               # 页面（题库/资料/策略/知识/答案册/错题集/…）
-│       ├── components/        # 组件（任务悬浮窗/去重/公式渲染…）
+│       ├── app/               # 页面（题库/试卷/资料/策略/知识/答案册/错题集/…）
+│       ├── components/        # 组件（任务悬浮窗/去重/公式渲染/题目排版…）
 │       └── lib/               # api.ts + types.ts
 ├── docs/                      # 设计文档
 ├── docker/                    # Postgres 初始化脚本
-└── docker-compose.yml
+├── docker-compose.yml
+├── start.bat / stop.bat / status.bat
+└── README.md
 ```
 
 ## 备考范围
@@ -92,3 +102,8 @@ MyHeurist/
 1. `docker compose up -d db`
 2. 在 `backend/.env` 设置 `DATABASE_URL=postgresql+asyncpg://heurist:heurist@localhost:5432/heurist`
 3. 重新 `alembic upgrade head`
+
+## 贡献者
+
+- [@SoraraGinkoko](https://github.com/SoraraGinkoko) — 需求、产品设计、使用与验收
+- **DeepSeek Harness 智能体（AI 结对编程）** — 代码实现、调试、重构与文档撰写
