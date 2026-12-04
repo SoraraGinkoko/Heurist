@@ -9,6 +9,7 @@ from app.models import (
     Problem,
     ProblemSource,
     QuestionType,
+    WrongProblem,
     Solution,
     Subject,
     Technique,
@@ -71,6 +72,7 @@ async def list_problems(
     is_favorite: bool | None = None,
     strategy_analyzed: bool | None = None,
     has_answer: bool | None = None,
+    wrong: bool | None = None,
     strategy_status: str | None = None,
     sort: str | None = None,
 ):
@@ -109,6 +111,9 @@ async def list_problems(
     if has_answer is not None:
         has = and_(Problem.answer.isnot(None), Problem.answer != "")
         conds.append(has if has_answer else or_(Problem.answer.is_(None), Problem.answer == ""))
+    if wrong is not None:
+        wsub = select(WrongProblem.problem_id)
+        conds.append(Problem.id.in_(wsub) if wrong else Problem.id.notin_(wsub))
     if knowledge_point_id is not None:
         sub = select(problem_knowledge_points.c.problem_id).where(
             problem_knowledge_points.c.knowledge_point_id == knowledge_point_id

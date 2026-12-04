@@ -4,24 +4,27 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { RichMath } from "@/components/Latex";
+import {
+  ProblemFilterBar,
+  emptyProblemFilters,
+  toProblemFilters,
+  type ProblemFilterValue,
+} from "@/components/ProblemFilterBar";
 
 interface P {
   id: number;
   content: string;
   source_name?: string | null;
 }
-interface Source {
-  source_name: string;
-  count: number;
-}
 
 const PAGE_SIZE = 30;
 
 export default function NewPaperPage() {
   const router = useRouter();
-  const [sources, setSources] = useState<Source[]>([]);
-  const [source, setSource] = useState("");
-  const [q, setQ] = useState("");
+  const [filters, setFilters] = useState<ProblemFilterValue>({
+    ...emptyProblemFilters,
+    sort: "seq_asc",
+  });
   const [page, setPage] = useState(1);
   const [items, setItems] = useState<P[]>([]);
   const [total, setTotal] = useState(0);
@@ -31,24 +34,18 @@ export default function NewPaperPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    api.problems
-      .sources()
-      .then(setSources)
-      .catch(() => {});
-  }, []);
 
   const load = useCallback(() => {
     setLoading(true);
     api.problems
-      .list({ page, page_size: PAGE_SIZE, q: q || undefined, source_name: source || undefined, sort: source ? "seq_asc" : undefined })
+      .list(toProblemFilters(filters, page, PAGE_SIZE))
       .then((r) => {
         setItems(r.items);
         setTotal(r.total);
       })
       .catch((e: Error) => setError(e.message))
       .finally(() => setLoading(false));
-  }, [page, q, source]);
+  }, [page, filters]);
 
   useEffect(() => load(), [load]);
 
@@ -72,13 +69,7 @@ export default function NewPaperPage() {
       let pageNo = 1;
       const all: P[] = [];
       for (;;) {
-        const r = await api.problems.list({
-          page: pageNo,
-          page_size: 100,
-          q: q || undefined,
-          source_name: source || undefined,
-          sort: source ? "seq_asc" : undefined,
-        });
+        const r = await api.problems.list(toProblemFilters(filters, pageNo, 100));
         all.push(...r.items);
         if (all.length >= r.total || r.items.length === 0) break;
         pageNo += 1;
@@ -117,31 +108,19 @@ export default function NewPaperPage() {
       <div className="mt-3 flex gap-4">
         {/* 左：题库 */}
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              className="rounded-md border border-line px-2 py-1.5 text-sm"
-              value={source}
-              onChange={(e) => {
-                setSource(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">全部来源</option>
-              {sources.map((s) => (
-                <option key={s.source_name} value={s.source_name}>
-                  {s.source_name}（{s.count}）
-                </option>
-              ))}
-            </select>
-            <input
-              className="w-48 rounded-md border border-line px-2 py-1.5 text-sm"
-              placeholder="搜索题干…"
-              value={q}
-              onChange={(e) => {
-                setQ(e.target.value);
-                setPage(1);
-              }}
-            />
+          <ProblemFilterBar
+            compact
+            value={filters}
+            onChange={(patch) => {
+              setFilters((v) => ({ ...v, ...patch }));
+              setPage(1);
+            }}
+            onReset={() => {
+              setFilters({ ...emptyProblemFilters, sort: "seq_asc" });
+              setPage(1);
+            }}
+          />
+          <div className="mt-2 flex flex-wrap items-center gap-2">
             <button
               className="rounded-md border border-line bg-surface px-3 py-1.5 text-sm hover:bg-canvas"
               onClick={addAllFiltered}

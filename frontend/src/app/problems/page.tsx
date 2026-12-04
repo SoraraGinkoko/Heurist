@@ -3,7 +3,13 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import type { Chapter, KnowledgePoint, Problem, QuestionType, Subject } from "@/lib/types";
+import type { Chapter, Problem, Subject } from "@/lib/types";
+import {
+  ProblemFilterBar,
+  emptyProblemFilters,
+  toProblemFilters,
+  type ProblemFilterValue,
+} from "@/components/ProblemFilterBar";
 import { RichMath } from "@/components/Latex";
 import { useTasks } from "@/components/TaskProvider";
 import { DedupePanel } from "@/components/DedupePanel";
@@ -18,21 +24,7 @@ export default function ProblemsPage() {
   const { track } = useTasks();
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [chapters, setChapters] = useState<Chapter[]>([]);
-  const [knowledgePoints, setKnowledgePoints] = useState<KnowledgePoint[]>([]);
-  const [questionTypes, setQuestionTypes] = useState<QuestionType[]>([]);
-
-  const [q, setQ] = useState("");
-  const [subjectId, setSubjectId] = useState<number | "">("");
-  const [chapterId, setChapterId] = useState<number | "">("");
-  const [kpId, setKpId] = useState<number | "">("");
-  const [qtId, setQtId] = useState<number | "">("");
-  const [difficulty, setDifficulty] = useState<number | "">("");
-  const [reviewStatus, setReviewStatus] = useState("");
-  const [sort, setSort] = useState("");
-  const [isFavorite, setIsFavorite] = useState<"all" | "true" | "false">("all");
-  const [strategyStatus, setStrategyStatus] = useState<
-    "" | "not_analyzed" | "analyzed" | "ineligible"
-  >("");
+  const [filters, setFilters] = useState<ProblemFilterValue>(emptyProblemFilters);
 
   const [page, setPage] = useState(1);
   const [items, setItems] = useState<Problem[]>([]);
@@ -50,33 +42,19 @@ export default function ProblemsPage() {
   useEffect(() => {
     api.taxonomy.subjects().then(setSubjects).catch(() => {});
     api.taxonomy.chapters().then(setChapters).catch(() => {});
-    api.taxonomy.knowledgePoints().then(setKnowledgePoints).catch(() => {});
-    api.taxonomy.questionTypes().then(setQuestionTypes).catch(() => {});
+
   }, []);
 
   const load = useCallback(() => {
     setError(null);
     api.problems
-      .list({
-        page,
-        page_size: pageSize,
-        q: q || undefined,
-        subject_id: subjectId === "" ? undefined : subjectId,
-        chapter_id: chapterId === "" ? undefined : chapterId,
-        knowledge_point_id: kpId === "" ? undefined : kpId,
-        question_type_id: qtId === "" ? undefined : qtId,
-        difficulty: difficulty === "" ? undefined : difficulty,
-        review_status: reviewStatus || undefined,
-        is_favorite: isFavorite === "all" ? undefined : isFavorite === "true",
-        strategy_status: strategyStatus || undefined,
-        sort: sort || undefined,
-      })
+      .list(toProblemFilters(filters, page, pageSize))
       .then((r) => {
         setItems(r.items);
         setTotal(r.total);
       })
       .catch((e) => setError(e.message));
-  }, [page, q, subjectId, chapterId, kpId, qtId, difficulty, reviewStatus, isFavorite, strategyStatus, sort]);
+  }, [page, filters]);
 
   useEffect(() => {
     load();
@@ -226,51 +204,17 @@ export default function ProblemsPage() {
         {batchMsg && <span className="text-sm text-primary">{batchMsg}</span>}
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <input
-          className="w-56 rounded-md border border-line px-2 py-1.5 text-sm"
-          placeholder="搜索题目 / 来源 / 解析…"
-          value={q}
-          onChange={(e) => { setQ(e.target.value); resetPage(); }}
-        />
-        <select className={selectCls} value={subjectId} onChange={(e) => { setSubjectId(e.target.value === "" ? "" : Number(e.target.value)); setChapterId(""); setKpId(""); resetPage(); }}>
-          <option value="">全部科目</option>
-          {subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </select>
-        <select className={selectCls} value={chapterId} onChange={(e) => { setChapterId(e.target.value === "" ? "" : Number(e.target.value)); setKpId(""); resetPage(); }}>
-          <option value="">全部章节</option>
-          {chapters.filter((c) => subjectId === "" || c.subject_id === subjectId).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
-        <select className={selectCls} value={kpId} onChange={(e) => { setKpId(e.target.value === "" ? "" : Number(e.target.value)); resetPage(); }}>
-          <option value="">全部知识点</option>
-          {knowledgePoints.filter((k) => chapterId === "" || k.chapter_id === chapterId).map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
-        </select>
-        <select className={selectCls} value={qtId} onChange={(e) => { setQtId(e.target.value === "" ? "" : Number(e.target.value)); resetPage(); }}>
-          <option value="">全部题型</option>
-          {questionTypes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-        </select>
-        <select className={selectCls} value={difficulty} onChange={(e) => { setDifficulty(e.target.value === "" ? "" : Number(e.target.value)); resetPage(); }}>
-          <option value="">全部难度</option>
-          {[1, 2, 3, 4, 5].map((d) => <option key={d} value={d}>难度 {d}</option>)}
-        </select>
-        <select className={selectCls} value={reviewStatus} onChange={(e) => { setReviewStatus(e.target.value); resetPage(); }}>
-          <option value="">全部状态</option>
-          <option value="draft">草稿</option>
-          <option value="pending">待审核</option>
-          <option value="confirmed">已确认</option>
-        </select>
-        <select className={selectCls} value={isFavorite} onChange={(e) => { setIsFavorite(e.target.value as "all" | "true" | "false"); resetPage(); }}>
-          <option value="all">收藏/全部</option>
-          <option value="true">仅收藏</option>
-          <option value="false">未收藏</option>
-        </select>
-        <select className={selectCls} value={strategyStatus} onChange={(e) => { setStrategyStatus(e.target.value as "" | "not_analyzed" | "analyzed" | "ineligible"); resetPage(); }}>
-          <option value="">策略状态（全部）</option>
-          <option value="not_analyzed">未分析</option>
-          <option value="analyzed">已分析</option>
-          <option value="ineligible">不可分析</option>
-        </select>
-      </div>
+      <ProblemFilterBar
+        value={filters}
+        onChange={(patch) => {
+          setFilters((v) => ({ ...v, ...patch }));
+          resetPage();
+        }}
+        onReset={() => {
+          setFilters(emptyProblemFilters);
+          resetPage();
+        }}
+      />
 
       {error && <p className="mt-3 rounded bg-red-50 p-3 text-sm text-danger">{error}</p>}
 
@@ -290,8 +234,8 @@ export default function ProblemsPage() {
               <th className="px-4 py-2">科目/章节</th>
               <th className="px-4 py-2">难度</th>
               <th className="px-4 py-2">状态</th>
-              <th className="cursor-pointer px-4 py-2" onClick={() => { setSort(sort === "done_desc" ? "" : "done_desc"); resetPage(); }}>做过{sort === "done_desc" ? " ↓" : ""}</th>
-              <th className="cursor-pointer px-4 py-2" onClick={() => { setSort(sort === "wrong_desc" ? "" : "wrong_desc"); resetPage(); }}>错过{sort === "wrong_desc" ? " ↓" : ""}</th>
+              <th className="cursor-pointer px-4 py-2" onClick={() => { setFilters((v) => ({ ...v, sort: v.sort === "done_desc" ? "" : "done_desc" })); resetPage(); }}>做过{filters.sort === "done_desc" ? " ↓" : ""}</th>
+              <th className="cursor-pointer px-4 py-2" onClick={() => { setFilters((v) => ({ ...v, sort: v.sort === "wrong_desc" ? "" : "wrong_desc" })); resetPage(); }}>错过{filters.sort === "wrong_desc" ? " ↓" : ""}</th>
               <th className="px-4 py-2">来源</th>
               <th className="px-2 py-2"></th>
             </tr>

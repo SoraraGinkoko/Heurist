@@ -27,6 +27,7 @@ async def list_problems(
     is_favorite: bool | None = None,
     strategy_analyzed: bool | None = None,
     has_answer: bool | None = None,
+    wrong: bool | None = None,
     strategy_status: str | None = None,
     sort: str | None = None,
     db: AsyncSession = Depends(get_db),
@@ -46,6 +47,7 @@ async def list_problems(
         is_favorite=is_favorite,
         strategy_analyzed=strategy_analyzed,
         has_answer=has_answer,
+        wrong=wrong,
         strategy_status=strategy_status,
         sort=sort,
     )
