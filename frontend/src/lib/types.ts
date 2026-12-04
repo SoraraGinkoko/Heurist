@@ -35,6 +35,7 @@ export interface ImpSolution {
 }
 
 export interface ImpProblem {
+  number?: number | null;
   content: string;
   answer: string | null;
   analysis: string | null;

@@ -50,6 +50,8 @@ export default function DocumentsPage() {
   const [dragging, setDragging] = useState(false);
   const [loadingProblems, setLoadingProblems] = useState(false);
   const [committing, setCommitting] = useState(false);
+  const [solUploading, setSolUploading] = useState(false);
+  const [solStage, setSolStage] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pageBase, setPageBase] = useState<string | null>(null);
@@ -208,6 +210,50 @@ export default function DocumentsPage() {
     }
   };
 
+  const mergeSolutions = (
+    rows: { number: number; answer: string | null; analysis: string | null }[],
+  ) => {
+    const byNum = new Map<number, { answer: string | null; analysis: string | null }>();
+    for (const r of rows) if (r.number) byNum.set(r.number, r);
+    let matched = 0;
+    let filled = 0;
+    const next = problems.map((p, i) => {
+      const n = p.number ?? i + 1;
+      const s = byNum.get(n);
+      if (!s) return p;
+      matched += 1;
+      const answer = p.answer || s.answer || null;
+      const analysis = p.analysis || s.analysis || null;
+      if (answer !== p.answer || analysis !== p.analysis) filled += 1;
+      return { ...p, answer, analysis };
+    });
+    setProblems(next);
+    setMsg(`解析册：匹配 ${matched} 题，补全答案/解析 ${filled} 题（共解析 ${rows.length} 条）`);
+  };
+
+  const uploadSolutions = async (file: File) => {
+    setSolUploading(true);
+    setError(null);
+    try {
+      const { task_id } = await api.documents.solutionsImport(file);
+      for (;;) {
+        await new Promise((r) => setTimeout(r, 2000));
+        const d = await api.documents.solutionsProgress(task_id);
+        setSolStage(d.stage ?? "");
+        if (d.status === "done") {
+          mergeSolutions(d.solutions ?? []);
+          return;
+        }
+        if (d.status === "error") throw new Error(d.error ?? "解析册提取失败");
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSolUploading(false);
+      setSolStage("");
+    }
+  };
+
   const commitProblems = async () => {
     if (problems.length === 0) return;
     if (
@@ -313,6 +359,20 @@ export default function DocumentsPage() {
               <b>{problems.filter((p) => p.linked_problem_id != null).length}</b> · 新题{" "}
               <b>{problems.filter((p) => p.linked_problem_id == null).length}</b>
             </span>
+            <label className="cursor-pointer rounded-md border border-line bg-surface px-3 py-2 text-sm hover:bg-canvas">
+              {solUploading ? solStage || "提取解析中…" : "上传解析册（可选）"}
+              <input
+                type="file"
+                accept=".pdf,.md,.txt"
+                className="hidden"
+                disabled={solUploading}
+                onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = "";
+                  if (f) await uploadSolutions(f);
+                }}
+              />
+            </label>
             <button
               className="rounded-md border border-green-300 bg-green-50 px-4 py-2 text-sm text-green-700 hover:bg-green-100 disabled:opacity-50"
               disabled={committing || problems.every((p) => p.linked_problem_id != null)}

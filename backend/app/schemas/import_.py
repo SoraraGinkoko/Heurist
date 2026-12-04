@@ -8,6 +8,7 @@ class ImportSolution(BaseModel):
 
 
 class ImportProblem(BaseModel):
+    number: int | None = None
     content: str
     answer: str | None = None
     analysis: str | None = None

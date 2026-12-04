@@ -326,6 +326,7 @@ async def commit(req: ImportCommitRequest, db: AsyncSession = Depends(get_db)):
         try:
             data = ProblemCreate(
                 content=item.content,
+                number=item.number,
                 answer=item.answer,
                 analysis=item.analysis,
                 difficulty=max(1, min(5, item.difficulty or 3)),

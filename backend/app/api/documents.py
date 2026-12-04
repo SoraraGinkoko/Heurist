@@ -319,6 +319,66 @@ async def import_pdf_progress(task_id: str):
     return task
 
 
+async def _run_solutions_import(task_id: str, tmp_path: Path) -> None:
+    task = _DOC_TASKS[task_id]
+    try:
+        task["progress"] = 10
+        task["stage"] = "解析 PDF…"
+        try:
+            from app.services.mineru_extract import extract_markdown
+
+            md = await asyncio.to_thread(extract_markdown, str(tmp_path))
+        except Exception:  # noqa: BLE001
+            logger.exception("MinerU 失败，回退文本提取")
+            from app.services.pdf_extract import extract_pdf
+
+            pages = await asyncio.to_thread(extract_pdf, str(tmp_path))
+            md = "\n\n".join(getattr(p, "text", "") or "" for p in pages)
+        task["progress"] = 55
+        task["stage"] = "提取答案与解析…"
+        from app.services.solutions_extract import extract_solutions
+
+        rows = await extract_solutions(md)
+        task["solutions"] = rows
+        task["status"] = "done"
+        task["progress"] = 100
+        task["stage"] = f"完成（{len(rows)} 题）"
+    except Exception as e:  # noqa: BLE001
+        logger.exception("解析册导入失败")
+        task["status"] = "error"
+        task["error"] = str(e)
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+
+@router.post("/solutions-import-async")
+async def solutions_import_async(file: UploadFile = File(...)):
+    suffix = Path(file.filename or "solutions.pdf").suffix or ".pdf"
+    tmp_dir = Path("tmp-documents")
+    tmp_dir.mkdir(exist_ok=True)
+    tmp_path = tmp_dir / f"{uuid.uuid4().hex}{suffix}"
+    tmp_path.write_bytes(await file.read())
+
+    task_id = uuid.uuid4().hex
+    _DOC_TASKS[task_id] = {
+        "status": "running",
+        "progress": 5,
+        "stage": "上传完成…",
+        "solutions": None,
+        "error": None,
+    }
+    asyncio.create_task(_run_solutions_import(task_id, tmp_path))
+    return {"task_id": task_id}
+
+
+@router.get("/solutions-import/progress/{task_id}")
+async def solutions_import_progress(task_id: str):
+    task = _DOC_TASKS.get(task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="任务不存在")
+    return task
+
+
 async def _run_extract_lecture(task_id: str, document_id: int) -> None:
     task = _DOC_TASKS[task_id]
     try:

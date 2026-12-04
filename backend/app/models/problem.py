@@ -28,6 +28,8 @@ class Problem(Base):
     page_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # 卷内顺序（导入时按审核区顺序写入，答案册按它排序）
     seq: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # 原卷题号（用于解析册按题号匹配）
+    number: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # 练习统计：做过几次（核对提交）/ 错过几次
     done_count: Mapped[int] = mapped_column(Integer, default=0)
     wrong_count: Mapped[int] = mapped_column(Integer, default=0)

@@ -38,6 +38,7 @@ SYSTEM_PROMPT = r"""你是一名资深的考研数学教研助手，任务是把
 {
   "problems": [
     {
+      "number": 1,
       "content": "题干（LaTeX）",
       "answer": "答案（LaTeX）或 null",
       "analysis": "解析（LaTeX）或 null",
@@ -89,6 +90,7 @@ SYSTEM_PROMPT_CLEAN = r"""你是一名资深的考研数学教研助手，负责
 {
   "problems": [
     {
+      "number": 1,
       "content": "题干（LaTeX）",
       "answer": "答案（LaTeX）或 null",
       "analysis": "解析（LaTeX）或 null",
