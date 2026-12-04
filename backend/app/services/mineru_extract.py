@@ -1,10 +1,11 @@
-﻿"""MinerU 提取封装：调用 .venv-mineru 把 PDF 解析为 Markdown。
+"""MinerU 提取封装：调用 .venv-mineru 把 PDF 解析为 Markdown。
 
 MinerU 用多进程 + 命名管道，必须在无沙箱的普通终端里运行（DSH 沙箱会拦截）。
 目录改名后 .exe 启动器会失效，因此优先用 venv 的 python 直接调模块。
 """
 import logging
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -70,5 +71,18 @@ def extract_markdown(pdf_path: str, tier: str = "standard", timeout: int = 1800)
     if not mds:
         raise RuntimeError(f"MinerU 未产出 Markdown（输出目录 {out_dir}）")
     md = mds[0].read_text(encoding="utf-8")
+    md = _drop_inline_images(md)
     logger.info("MinerU 解析完成: %d chars", len(md))
+    return md
+
+
+# MinerU 有时把图片内嵌成 base64（单张可达数十万字符），对题库无意义，
+# 且超大内容会让 SQLite 写入失败（unable to open database file），入库前剥掉。
+_INLINE_IMG = re.compile(r"!\[[^\]]*\]\(\s*data:[^)\s]{200,}\)", re.S)
+_HTML_IMG = re.compile(r"<img[^>]*base64[^>]*>", re.S)
+
+
+def _drop_inline_images(md: str) -> str:
+    md = _INLINE_IMG.sub("", md)
+    md = _HTML_IMG.sub("", md)
     return md
