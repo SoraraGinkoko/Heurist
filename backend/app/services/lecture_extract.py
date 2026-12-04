@@ -32,13 +32,9 @@ def _add_lecture_evidence(db: AsyncSession, technique_id: int, chunk_id: int) ->
 
 
 def _existing_brief(existing: list[Technique]) -> list[dict]:
+    """只给合并判断必需的信息：id + 名称 + 一句话核心（砍掉适用条件，省 ~60% token）。"""
     return [
-        {
-            "id": t.id,
-            "name": t.name,
-            "core_strategy": t.core_strategy,
-            "applicability_conditions": t.applicability_conditions,
-        }
+        {"id": t.id, "name": t.name, "core": (t.core_strategy or "")[:60]}
         for t in existing
     ]
 
@@ -151,3 +147,51 @@ async def apply_combined(
         knowledge["contents"],
     )
     return {"created": created, "merged": merged, "skipped": skipped, "knowledge": knowledge}
+
+
+async def apply_combined_batch(db: AsyncSession, chunks: list, existing: list[Technique]) -> dict:
+    """一次调用处理多段讲义（每段带块号），按 chunk_id 拆回各自策略与知识点。"""
+    from sqlalchemy import select
+
+    from app.models import Chapter
+    from app.services.knowledge_extract import apply_content_items
+    from app.services.prompt import (
+        LECTURE_COMBINED_BATCH_PROMPT,
+        build_combined_batch_user_prompt,
+    )
+
+    chapters = list((await db.scalars(select(Chapter).order_by(Chapter.sort_order))).all())
+    messages = [
+        {"role": "system", "content": LECTURE_COMBINED_BATCH_PROMPT},
+        {
+            "role": "user",
+            "content": build_combined_batch_user_prompt(
+                chunks, _existing_brief(existing), [c.name for c in chapters]
+            ),
+        },
+    ]
+    data = await chat_json(messages, purpose="lecture")
+    items = data.get("items", []) if isinstance(data, dict) else []
+    by_chunk: dict[int, dict] = {}
+    for it in items:
+        if not isinstance(it, dict):
+            continue
+        try:
+            by_chunk[int(it.get("chunk_id"))] = it
+        except (TypeError, ValueError):
+            continue
+
+    created = merged = skipped = contents = new_kps = 0
+    for c in chunks:
+        it = by_chunk.get(c.id, {})
+        cr, mg, sk = await _apply_strategy_items(
+            db, c, existing, it.get("strategies", []) or []
+        )
+        k = await apply_content_items(db, c, it.get("contents", []) or [])
+        created += len(cr)
+        merged += len(mg)
+        skipped += len(sk)
+        contents += k["contents"]
+        new_kps += len(k.get("new_kps", []))
+    await db.commit()
+    return {"created": created, "merged": merged, "skipped": skipped, "contents": contents, "new_kps": new_kps}

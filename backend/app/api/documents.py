@@ -396,7 +396,7 @@ async def _run_extract_lecture(task_id: str, document_id: int) -> None:
     task = _DOC_TASKS[task_id]
     try:
         from app.models import Technique
-        from app.services.lecture_extract import apply_combined
+        from app.services.lecture_extract import apply_combined_batch
 
         async with SessionLocal() as db:
             chunks = list(
@@ -408,13 +408,12 @@ async def _run_extract_lecture(task_id: str, document_id: int) -> None:
                     )
                 ).all()
             )
+            _LECTURE_TYPES = ("lecture_method", "definition", "theorem", "formula", "common_form")
             lecture_chunks = [
                 c
                 for c in chunks
-                if any(
-                    t in (c.tags or [])
-                    for t in ("lecture_method", "definition", "theorem", "formula", "common_form")
-                )
+                if c.primary_type in _LECTURE_TYPES
+                or any(t in (c.tags or []) for t in _LECTURE_TYPES)
             ]
             total = len(lecture_chunks)
             task["total"] = total
@@ -422,14 +421,18 @@ async def _run_extract_lecture(task_id: str, document_id: int) -> None:
             s_created = s_merged = 0
             k_contents = k_new = 0
 
-            for i, c in enumerate(lecture_chunks, 1):
-                task["stage"] = f"提取 {i}/{total}（#{c.id}）"
-                task["progress"] = int(100 * (i - 1) / max(1, total))
-                r = await apply_combined(db, c, existing)
-                s_created += len(r["created"])
-                s_merged += len(r["merged"])
-                k_contents += r["knowledge"]["contents"]
-                k_new += len(r["knowledge"]["new_kps"])
+            # 每批 8 段合并成一次调用（原来每段一次，调用数 ÷8）
+            BATCH = 8
+            for start in range(0, total, BATCH):
+                batch = lecture_chunks[start : start + BATCH]
+                end = min(start + BATCH, total)
+                task["stage"] = f"提取 {start + 1}-{end}/{total}"
+                task["progress"] = int(100 * start / max(1, total))
+                r = await apply_combined_batch(db, batch, existing)
+                s_created += r["created"]
+                s_merged += r["merged"]
+                k_contents += r["contents"]
+                k_new += r["new_kps"]
 
         task["status"] = "done"
         task["progress"] = 100

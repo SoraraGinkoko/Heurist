@@ -278,10 +278,8 @@ LECTURE_STRATEGY_PROMPT = r"""你是一名考研数学教研专家。下面给�
 def build_lecture_user_prompt(heading: str | None, content: str, existing: list[dict]) -> str:
     lines = []
     for e in existing[:80]:
-        lines.append(
-            f'#{e["id"]} {e["name"]} | 核心做法：{e.get("core_strategy") or "（无）"} '
-            f'| 适用条件：{e.get("applicability_conditions") or "（无）"}'
-        )
+        core = (e.get("core") or e.get("core_strategy") or "").strip()
+        lines.append(f'#{e["id"]} {e["name"]}：{core[:60] or "（无）"}')
     existing_text = "\n".join(lines) if lines else "（暂无）"
     head = f"【{heading}】\n" if heading else ""
     return f"""【讲义内容】
@@ -354,10 +352,8 @@ def build_combined_user_prompt(
 ) -> str:
     lines = []
     for e in existing[:80]:
-        lines.append(
-            f'#{e["id"]} {e["name"]} | 核心做法：{e.get("core_strategy") or "（无）"} '
-            f'| 适用条件：{e.get("applicability_conditions") or "（无）"}'
-        )
+        core = (e.get("core") or e.get("core_strategy") or "").strip()
+        lines.append(f'#{e["id"]} {e["name"]}：{core[:60] or "（无）"}')
     existing_text = "\n".join(lines) if lines else "（暂无）"
     chap = "、".join(chapters) if chapters else "（暂无）"
     head = f"【{heading}】\n" if heading else ""
@@ -459,4 +455,56 @@ def build_unified_user_prompt(
 
 【资料文本】
 {text}
+"""
+
+
+# ---- 批量版：一次处理多段讲义（每批 8 段，减少调用次数） ----
+LECTURE_COMBINED_BATCH_PROMPT = r"""你是一名考研数学教研专家。下面给出讲义中的**多段内容**（每段带块号 #id），以及【已有策略】与【可选章节】。
+
+## 任务
+对**每一段**分别判断能产出什么，提取：
+1. 解题策略（方法 / 技巧 / 套路）→ strategies
+2. 知识点内容（定义 / 定理 / 性质 / 公式 / 等价形式 / 常见形式 / 备注）→ contents
+每段可能两者都有，也可能只有一种；都没有就输出空数组。
+
+## 策略提取（每段）
+- 判断层级：general（跨章节通用）/ specific（某类问题）/ single_question（仅本题）
+- 只有 general / specific 值得输出；single_question 不要输出
+- 对照【已有策略】：同一种方法（同义 / 更具体 / 更一般 / 包含）→ merge_into 填该 id，否则 null
+
+## 知识点提取（每段）
+- knowledge_point：规范名称（如「等价无穷小」「洛必达法则」）
+- chapter：从【可选章节】选最贴近的，没有就留空
+- content_type：definition | theorem | property | formula | equivalent_form | common_form | note
+- content：内容本身（LaTeX 可保留）
+
+## 要求
+只提炼内容里明确写出的，严禁编造。只输出 JSON。
+
+## 输出
+{"items": [{"chunk_id": 123,
+  "strategies": [{"name": "...", "level": "general|specific", "core_strategy": "...", "steps": "...", "recognition_features": "...", "applicability_conditions": "...", "pitfalls": "...", "merge_into": 12, "merge_reason": "相同|更具体|更一般|包含|无"}],
+  "contents": [{"knowledge_point": "...", "chapter": "...", "content_type": "definition", "content": "..."}]}]}"""
+
+
+def build_combined_batch_user_prompt(chunks: list, existing: list[dict], chapters: list[str]) -> str:
+    parts = []
+    for c in chunks:
+        head = f"【块 #{c.id}】" + (f"（{c.heading}）" if getattr(c, "heading", None) else "")
+        parts.append(f"{head}\n{c.content}")
+    body = "\n\n".join(parts)
+    lines = []
+    for e in existing[:80]:
+        core = (e.get("core") or e.get("core_strategy") or "").strip()
+        lines.append(f'#{e["id"]} {e["name"]}：{core[:60] or "（无）"}')
+    existing_text = "\n".join(lines) if lines else "（暂无）"
+    chap = "、".join(chapters) if chapters else "（暂无）"
+    return f"""【讲义内容】
+{body}
+
+【已有策略】
+{existing_text}
+
+【可选章节】
+{chap}
 """
