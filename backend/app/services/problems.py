@@ -7,6 +7,7 @@ from app.models import (
     Chapter,
     KnowledgePoint,
     Problem,
+    ProblemSource,
     QuestionType,
     Solution,
     Subject,
@@ -85,7 +86,8 @@ async def list_problems(
             )
         )
     if source_name is not None:
-        conds.append(Problem.source_name == source_name)
+        sub = select(ProblemSource.problem_id).where(ProblemSource.source_name == source_name)
+        conds.append(or_(Problem.source_name == source_name, Problem.id.in_(sub)))
     if subject_id is not None:
         conds.append(Problem.subject_id == subject_id)
     if chapter_id is not None:

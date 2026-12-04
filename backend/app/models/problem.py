@@ -1,6 +1,15 @@
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
@@ -85,3 +94,17 @@ class Solution(Base):
     )
 
     problem: Mapped["Problem"] = relationship(back_populates="solutions")
+
+class ProblemSource(Base):
+    """题目与来源（试卷）的归属：一道题可以出现在多份试卷里，题号/序号各自独立。"""
+
+    __tablename__ = "problem_sources"
+    __table_args__ = (UniqueConstraint("problem_id", "source_name", name="uq_problem_source"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    problem_id: Mapped[int] = mapped_column(
+        ForeignKey("problems.id", ondelete="CASCADE"), nullable=False
+    )
+    source_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    number: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    seq: Mapped[int | None] = mapped_column(Integer, nullable=True)

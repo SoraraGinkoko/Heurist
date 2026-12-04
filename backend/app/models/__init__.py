@@ -7,7 +7,7 @@ from app.models.associations import (
 )
 from app.models.taxonomy import Subject, Chapter, KnowledgePoint, QuestionType
 from app.models.technique import Technique
-from app.models.problem import Problem, Solution
+from app.models.problem import Problem, ProblemSource, Solution
 from app.models.setting import AppSetting
 from app.models.usage import LlmUsage
 from app.models.document import Document, DocumentChunk

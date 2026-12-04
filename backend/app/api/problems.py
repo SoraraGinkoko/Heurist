@@ -135,18 +135,24 @@ async def dedupe_delete(data: DedupeDeleteIn, db: AsyncSession = Depends(get_db)
 
 @router.get("/sources")
 async def list_sources(db: AsyncSession = Depends(get_db)):
-    """列出来源（source_name）与题数，供组卷按来源一键选题。"""
-    from sqlalchemy import func
+    """列出来源与题数（主 source_name 与 problem_sources 归属的去重并集）。"""
+    from app.models import ProblemSource
 
-    rows = (
-        await db.execute(
-            select(Problem.source_name, func.count())
-            .where(Problem.source_name.is_not(None))
-            .group_by(Problem.source_name)
-            .order_by(func.count().desc())
-        )
-    ).all()
-    return [{"source_name": s, "count": c} for s, c in rows]
+    pairs: set[tuple[str, int]] = set()
+    for pid, name in (
+        await db.execute(select(Problem.id, Problem.source_name).where(Problem.source_name.is_not(None)))
+    ).all():
+        if name:
+            pairs.add((name, pid))
+    for pid, name in (await db.execute(select(ProblemSource.problem_id, ProblemSource.source_name))).all():
+        if name:
+            pairs.add((name, pid))
+
+    counts: dict[str, int] = {}
+    for name, _pid in pairs:
+        counts[name] = counts.get(name, 0) + 1
+    ordered = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
+    return [{"source_name": s, "count": c} for s, c in ordered]
 
 
 class BulkDeleteIn(BaseModel):

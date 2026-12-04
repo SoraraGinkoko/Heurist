@@ -12,7 +12,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_db
-from app.models import Chapter, Document, KnowledgePoint, Problem, QuestionType
+from app.models import Chapter, Document, KnowledgePoint, Problem, ProblemSource, QuestionType
 from app.schemas.import_ import ImportCommitRequest
 from app.schemas.problem import ProblemCreate, SolutionIn
 from app.services.import_pipeline import analyze_markdown, analyze_pdf, flatten
@@ -296,6 +296,21 @@ async def commit(req: ImportCommitRequest, db: AsyncSession = Depends(get_db)):
     filled_count = 0
     created_ids: list[int] = []
 
+    async def _link_source(problem_id: int, source_name: str | None, number, seq) -> None:
+        """记录「这道题属于这份试卷」；同来源同题不重复插入。"""
+        if not source_name:
+            return
+        exists = await db.scalar(
+            select(ProblemSource.id).where(
+                ProblemSource.problem_id == problem_id,
+                ProblemSource.source_name == source_name,
+            )
+        )
+        if exists is None:
+            db.add(
+                ProblemSource(problem_id=problem_id, source_name=source_name, number=number, seq=seq)
+            )
+
     def _fill(problem: Problem, item) -> bool:
         """旧题缺答案/解析、新题有 → 补上（不覆盖已有内容）。"""
         changed = False
@@ -314,6 +329,7 @@ async def commit(req: ImportCommitRequest, db: AsyncSession = Depends(get_db)):
         if same is not None:
             if _fill(same, item):
                 filled_count += 1
+            await _link_source(same.id, req.source_name, item.number, idx)
             skipped += 1
             continue
         match = await find_bank_match_by_content(db, item.content)
@@ -321,6 +337,7 @@ async def commit(req: ImportCommitRequest, db: AsyncSession = Depends(get_db)):
             linked += 1
             if _fill(match, item):
                 filled_count += 1
+            await _link_source(match.id, req.source_name, item.number, idx)
             skipped += 1
             continue
         try:
@@ -359,6 +376,7 @@ async def commit(req: ImportCommitRequest, db: AsyncSession = Depends(get_db)):
                 ],
             )
             problem = await create_problem(db, data)
+            await _link_source(problem.id, req.source_name, item.number, idx)
             created_ids.append(problem.id)
             created += 1
         except Exception:  # noqa: BLE001
