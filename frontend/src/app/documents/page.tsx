@@ -388,7 +388,10 @@ export default function DocumentsPage() {
               <div key={i} className="rounded border border-line p-2">
                 <div className="mb-1 flex items-center justify-between text-xs text-muted">
                   <span>
-                    #{i + 1} · 难度 {p.difficulty}
+                    #{p.number ?? i + 1} · 难度 {p.difficulty}
+                    {p.number != null && p.number !== i + 1 && (
+                      <span className="ml-1 text-muted">（第 {i + 1} 个）</span>
+                    )}
                     {p.linked_problem_id != null && (
                       <span className="ml-1 rounded bg-blue-50 px-1 text-blue-600">
                         已关联题库 #{p.linked_problem_id}
