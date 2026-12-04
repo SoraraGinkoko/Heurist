@@ -262,16 +262,29 @@ async def _run_pdf_import(
 
         task["progress"] = 75
         task["stage"] = "分块入库中…"
-        async with SessionLocal() as db:
-            doc, n = await import_markdown(
-                db,
-                title=filename,
-                markdown=md,
-                doc_type=doc_type,
-                source_name=filename,
-                file_path=str(doc_dir),
-                page_count=page_count,
-            )
+        # 重试：SQLite 偶发被其它写操作占住（unable to open database file / database is locked）
+        from sqlalchemy.exc import OperationalError
+
+        doc = None
+        n = 0
+        for attempt in range(3):
+            try:
+                async with SessionLocal() as db:
+                    doc, n = await import_markdown(
+                        db,
+                        title=filename,
+                        markdown=md,
+                        doc_type=doc_type,
+                        source_name=filename,
+                        file_path=str(doc_dir),
+                        page_count=page_count,
+                    )
+                break
+            except OperationalError as e:
+                logger.warning("分块入库失败（第 %d 次）: %s", attempt + 1, e)
+                if attempt == 2:
+                    raise
+                await asyncio.sleep(1.5)
         task["document_id"] = doc.id
         task["chunks"] = n
         task["status"] = "done"

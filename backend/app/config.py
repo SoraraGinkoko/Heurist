@@ -1,4 +1,5 @@
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -9,7 +10,8 @@ class Settings(BaseSettings):
     app_name: str = "Heurist"
     # 第一阶段默认 SQLite；切换到 Postgres+pgvector 时设置 DATABASE_URL 即可，例如：
     #   postgresql+asyncpg://heurist:heurist@localhost:5432/heurist
-    database_url: str = "sqlite+aiosqlite:///./heurist.db"
+    # 用绝对路径，避免「进程 CWD 变化」导致 SQLite 打不开库
+    database_url: str = f"sqlite+aiosqlite:///{(Path(__file__).resolve().parents[1] / 'heurist.db').as_posix()}"
     cors_origins: str = "http://localhost:3000"
 
     # AI 模型（OpenAI 兼容协议；默认 DeepSeek，可换供应商只改这几项）
