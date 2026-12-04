@@ -1,7 +1,7 @@
 from fastapi import HTTPException
 from sqlalchemy import and_, func, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import aliased, selectinload
 
 from app.models import (
     Chapter,
@@ -123,20 +123,23 @@ async def list_problems(
     total = (await session.scalar(select(func.count()).select_from(Problem).where(*conds))) or 0
     offset = (page - 1) * page_size
     order = (Problem.updated_at.desc(), Problem.id.desc())
+    ps = aliased(ProblemSource)
     if sort == "wrong_desc":
         order = (Problem.wrong_count.desc(), Problem.id.desc())
     elif sort == "done_desc":
         order = (Problem.done_count.desc(), Problem.id.desc())
     elif sort == "seq_asc":
-        order = (Problem.seq.is_(None), Problem.seq.asc(), Problem.id.asc())
-    stmt = (
-        select(Problem)
-        .where(*conds)
-        .options(*_LOAD_OPTS)
-        .order_by(*order)
-        .offset(offset)
-        .limit(page_size)
-    )
+        if source_name is not None:
+            # 按「在这份试卷里的序号」排（problem_sources.seq），不是题目自己的 seq
+            order = (ps.seq.is_(None), ps.seq.asc(), Problem.id.asc())
+        else:
+            order = (Problem.seq.is_(None), Problem.seq.asc(), Problem.id.asc())
+    stmt = select(Problem).where(*conds).options(*_LOAD_OPTS)
+    if source_name is not None and sort == "seq_asc":
+        stmt = stmt.outerjoin(
+            ps, and_(ps.problem_id == Problem.id, ps.source_name == source_name)
+        )
+    stmt = stmt.order_by(*order).offset(offset).limit(page_size)
     items = list((await session.scalars(stmt)).all())
     return total, items
 
