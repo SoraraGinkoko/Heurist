@@ -108,6 +108,9 @@ async def list_chunks(document_id: int, db: AsyncSession = Depends(get_db)):
     ]
 
 
+# 智能抽取的物理窗口大小（字符）。5000 约为 2800 的 1.8 倍，调用数约减半。
+_WINDOW_CHARS = 5000
+
 async def _run_extract_problems(document_id: int, task_id: str) -> None:
     task = _DOC_TASKS[task_id]
     try:
@@ -139,7 +142,7 @@ async def _run_extract_problems(document_id: int, task_id: str) -> None:
             qts = list((await db.scalars(select(QuestionType.name))).all())
             chap_names = list((await db.scalars(select(Chapter.name))).all())
 
-        windows = split_windows(full_text)
+        windows = split_windows(full_text, max_chars=_WINDOW_CHARS)
         total = len(windows)
         task["total"] = total
 
