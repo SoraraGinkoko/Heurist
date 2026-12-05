@@ -339,8 +339,9 @@ h1 { font-size: 16pt; text-align: center; margin: 0 0 4px 0; }
 .qtext { white-space: pre-wrap; }
 .fill { border-bottom: 1px solid #999; margin: 8px 0 2px 0; }
 .gap { line-height: 2; }
-.opts { width: 100%; border-collapse: collapse; margin: 1px 0 2px 0; }
+.opts { width: 100%; border-collapse: collapse; margin: 1px 0 2px 1.2em; }
 .opts td { padding: 0 10px 0 0; vertical-align: top; }
+.opt { margin-left: 1.2em; }
 p { margin: 0; }
 """
 
@@ -385,15 +386,17 @@ def _est_width(md: str) -> float:
     return w
 
 
-def _choice_html(content: str) -> str | None:
+def _choice_html(content: str, num: int) -> str | None:
     split = _split_choice(content)
     if split is None:
         return None
     stem, opts = split
-    stem_html = f'<div class="qtext">{rich(stem)}</div>' if stem else ""
+    stem_html = f'<div class="qtext">{num}. {rich(stem)}</div>' if stem else ""
     # 含公式的选项：表格单元格里图文基线对不齐（pymupdf Story 限制），改用每个选项一行
     if any("$" in t for _, t in opts):
-        lines = "".join(f'<div class="qtext">{letter}. {rich(text)}</div>' for letter, text in opts)
+        lines = "".join(
+            f'<div class="qtext opt">{letter}. {rich(text)}</div>' for letter, text in opts
+        )
         return stem_html + lines
     widths = [_est_width(t) + 16 for _, t in opts]  # +16 给「A. 」前缀和间距
     if max(widths) <= _CONTENT_W / 4:
@@ -430,22 +433,20 @@ def build_blank_paper(title: str, items: list[dict]) -> bytes:
     blocks = []
     for it in items:
         content = it.get("content") or ""
+        num = it["index"]
         kind = _space_kind(content)
         if kind == "choice":
-            body = _choice_html(content) or f'<div class="qtext">{rich(content) or ""}</div>'
+            body = _choice_html(content, num) or f'<div class="qtext">{num}. {rich(content) or ""}</div>'
             space = ""
         elif kind == "fill":
             # 填空题不加横线（题干里已有下划线）
-            body = f'<div class="qtext">{rich(content) or ""}</div>'
+            body = f'<div class="qtext">{num}. {rich(content) or ""}</div>'
             space = ""
         else:
-            body = f'<div class="qtext">{rich(content) or ""}</div>'
+            body = f'<div class="qtext">{num}. {rich(content) or ""}</div>'
             # 约 1/5 页的答题空
             space = '<p class="gap">&nbsp;</p>' * 4
-        blocks.append(
-            f'<div class="bq"><div class="bno">第 {it["index"]} 题</div>'
-            f'{body or ""}{space}</div>'
-        )
+        blocks.append(f'<div class="bq">{body or ""}{space}</div>')
 
     html_doc = (
         f"<html><body><h1>{html.escape(title)}</h1>"
