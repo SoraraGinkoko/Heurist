@@ -11,13 +11,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.db import SessionLocal, get_db
+from app.services.task_store import TASKS as _TASK_STORE
 from app.models import Paper, PaperItem, Problem
 from app.schemas.paper import PaperAddItems, PaperCreate, PaperRename
 
 logger = logging.getLogger("papers")
 router = APIRouter()
 
-_TASKS: dict[str, dict] = {}
+_TASKS = _TASK_STORE
 
 
 async def _load_paper(db: AsyncSession, paper_id: int) -> Paper | None:

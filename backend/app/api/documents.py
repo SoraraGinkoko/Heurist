@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import SessionLocal, get_db
+from app.services.task_store import TASKS as _TASK_STORE
 from app.models import (
     AnswerBook,
     AnswerBookItem,
@@ -25,7 +26,7 @@ logger = logging.getLogger("documents")
 
 router = APIRouter()
 
-_DOC_TASKS: dict[str, dict] = {}
+_DOC_TASKS = _TASK_STORE
 
 
 class DocumentIn(BaseModel):

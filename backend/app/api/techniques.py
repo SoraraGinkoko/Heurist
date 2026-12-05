@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.db import SessionLocal, get_db
+from app.services.task_store import TASKS as _TASK_STORE
 from app.models import DocumentChunk, KnowledgePoint, Problem, QuestionType, Technique
 from app.models.technique import REVIEW_STATUSES
 from app.schemas.technique import (
@@ -31,7 +32,7 @@ logger = logging.getLogger("techniques")
 
 router = APIRouter()
 
-_BATCH_TASKS: dict[str, dict] = {}
+_BATCH_TASKS = _TASK_STORE
 
 _LOAD = (
     selectinload(Technique.knowledge_points),
@@ -316,7 +317,7 @@ class AiReviewRequest(BaseModel):
     ids: list[int] | None = None
 
 
-_REVIEW_TASKS: dict[str, dict] = {}
+_REVIEW_TASKS = _TASK_STORE
 
 
 async def _run_ai_review(task_id: str, ids: list[int] | None) -> None:
