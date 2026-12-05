@@ -20,9 +20,6 @@ _EXE = _VENV / "mineru-kit.exe"
 _BOOT = "import sys; from mineru.kit.main import main; sys.exit(main())"
 
 
-def mineru_available() -> bool:
-    return _PY.exists() or _EXE.exists() or bool(shutil.which("mineru-kit"))
-
 
 def _base_cmd() -> list[str]:
     if _PY.exists():

@@ -138,7 +138,6 @@ export default function ProblemsPage() {
   const subjectName = (id: number | null) => subjects.find((s) => s.id === id)?.name ?? "—";
   const chapterName = (id: number | null) => chapters.find((c) => c.id === id)?.name ?? "—";
 
-  const selectCls = "rounded-md border border-line px-2 py-1.5 text-sm";
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
