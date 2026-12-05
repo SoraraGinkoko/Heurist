@@ -4,6 +4,12 @@ import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { api } from "@/lib/api";
+import {
+  ProblemFilterBar,
+  emptyProblemFilters,
+  toProblemFilters,
+  type ProblemFilterValue,
+} from "@/components/ProblemFilterBar";
 import { useTasks } from "@/components/TaskProvider";
 import { ProblemContent } from "@/components/ProblemContent";
 
@@ -42,6 +48,13 @@ export default function PaperDetailPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [filters, setFilters] = useState<ProblemFilterValue>({
+    ...emptyProblemFilters,
+    sort: "seq_asc",
+  });
+  const [candidates, setCandidates] = useState<{ id: number; content: string }[]>([]);
+  const [picked, setPicked] = useState<Set<number>>(new Set());
 
   const load = useCallback(() => {
     api.papers
@@ -96,6 +109,28 @@ export default function PaperDetailPage() {
     try {
       await api.papers.rename(id, titleDraft.trim());
       setEditingTitle(false);
+      load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const searchCandidates = async () => {
+    try {
+      const r = await api.problems.list(toProblemFilters(filters, 1, 50));
+      setCandidates(r.items.map((x) => ({ id: x.id, content: x.content })));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+
+  const addPicked = async () => {
+    if (picked.size === 0) return;
+    try {
+      const r = await api.papers.addItems(id, Array.from(picked));
+      setMsg(`已加 ${r.added} 题（现共 ${r.count} 题）`);
+      setPicked(new Set());
+      setAdding(false);
       load();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -157,6 +192,52 @@ export default function PaperDetailPage() {
       </div>
 
       {error && <p className="mt-2 rounded bg-red-50 p-2 text-sm text-danger">{error}</p>}
+      {adding && (
+        <div className="mt-3 rounded-lg border border-line bg-surface p-3">
+          <ProblemFilterBar
+            compact
+            value={filters}
+            onChange={(patch) => setFilters((v) => ({ ...v, ...patch }))}
+            onReset={() => setFilters({ ...emptyProblemFilters, sort: "seq_asc" })}
+          />
+          <div className="mt-2 flex items-center gap-2">
+            <button
+              className="rounded-md bg-primary px-3 py-1.5 text-sm text-white hover:bg-primary-hover"
+              onClick={searchCandidates}
+            >
+              搜索
+            </button>
+            <button
+              className="rounded-md bg-success px-3 py-1.5 text-sm text-white hover:bg-emerald-700 disabled:opacity-50"
+              disabled={picked.size === 0}
+              onClick={addPicked}
+            >
+              加入试卷（{picked.size}）
+            </button>
+          </div>
+          <div className="mt-2 max-h-64 space-y-1 overflow-y-auto">
+            {candidates.map((x) => (
+              <label key={x.id} className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={picked.has(x.id)}
+                  onChange={() =>
+                    setPicked((s) => {
+                      const n = new Set(s);
+                      if (n.has(x.id)) n.delete(x.id);
+                      else n.add(x.id);
+                      return n;
+                    })
+                  }
+                />
+                <span className="line-clamp-2">
+                  #{x.id} {x.content.slice(0, 120)}
+                </span>
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
       {msg && <p className="mt-2 rounded bg-primary-soft p-2 text-sm text-primary">{msg}</p>}
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -173,6 +254,12 @@ export default function PaperDetailPage() {
           onClick={genAnswer}
         >
           {busy === "answer" ? "解析中…" : "生成答案册"}
+        </button>
+        <button
+          className="rounded-md border border-line px-3 py-1.5 text-sm hover:bg-canvas"
+          onClick={() => setAdding((v) => !v)}
+        >
+          {adding ? "收起加题" : "加题"}
         </button>
         {blankPdf && (
           <a
