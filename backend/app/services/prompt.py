@@ -421,6 +421,7 @@ UNIFIED_EXTRACT_PROMPT = r"""你是一名考研数学教研专家。下面给出
 逐段判断并抽取，不要漏、不要合并、不要编造。
 
 ### problems（题目）
+- number：原题号（阿拉伯数字，如 2；识别不出填 null）。content 里不要带题号。
 - content：题干本身（LaTeX），去掉题号、分值、页眉页脚
 - answer：**只有原文明确给出答案时才填**；原文没给就填 null，**不要自己计算/猜测**
 - analysis：**只有原文明确给出解析时才填**；原文没给就填 null，**不要自己写解答**
@@ -436,10 +437,12 @@ UNIFIED_EXTRACT_PROMPT = r"""你是一名考研数学教研专家。下面给出
 
 ## 要求
 - 页眉/页脚/分值/版权/网址 等噪声直接丢弃，不要输出。
-- 公式用 LaTeX；只输出 JSON。
+- 公式用 LaTeX；**分式必须完整**：`\frac{分子}{分母}` 两部分都要保留，
+  `\begin{cases}` 的每一行必须是完整表达式，不能丢分子或分母。
+- 只输出 JSON。
 
 ## 输出
-{"problems": [{"content": "...", "answer": null, "analysis": null, "difficulty": 3, "knowledge_points": [], "question_types": [], "chapter": null}],
+{"problems": [{"number": 1, "content": "...", "answer": null, "analysis": null, "difficulty": 3, "knowledge_points": [], "question_types": [], "chapter": null}],
  "lecture": [{"kind": "method", "knowledge_point": "...", "content": "..."}]}"""
 
 
