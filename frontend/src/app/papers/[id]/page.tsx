@@ -186,7 +186,7 @@ export default function PaperDetailPage() {
         {blankPdf && (
           <a
             className="rounded-md border border-line px-3 py-1.5 text-sm hover:bg-canvas"
-            href={`${API_ORIGIN}${blankPdf}`}
+            href={`${API_ORIGIN}${blankPdf}?v=${Date.now()}`}
             target="_blank"
             rel="noreferrer"
           >
@@ -196,7 +196,7 @@ export default function PaperDetailPage() {
         {answerPdf && (
           <a
             className="rounded-md border border-emerald-300 px-3 py-1.5 text-sm text-success hover:bg-emerald-50"
-            href={`${API_ORIGIN}${answerPdf}`}
+            href={`${API_ORIGIN}${answerPdf}?v=${Date.now()}`}
             target="_blank"
             rel="noreferrer"
           >
