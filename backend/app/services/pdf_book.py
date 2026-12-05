@@ -73,7 +73,7 @@ def _prep(latex: str) -> str:
 _CJK = re.compile(r"[\u4e00-\u9fff]")
 
 
-_MATH_SIZE = 10
+_MATH_SIZE = 7
 _MATH_DPI = 300          # 高分辨率渲染（打印清晰，约 300dpi 足够）
 _MATH_BASE_DPI = 100     # 显示尺寸按 100dpi 时的像素数（px = pt）
 
@@ -340,14 +340,27 @@ p { margin: 0; }
 """
 
 _FILL_RE = re.compile(r"_{2,}|\\_")
-_CHOICE_RE = re.compile(r"[（(]\s*[A-D]\s*[)）]")
+_CHOICE_RE = re.compile(r"[（(]\s*[A-D]?\s*[)）]")
+# 选择题判定：题干里出现 A./B./C./D. 这类选项标记（至少两个不同选项）
+_OPTION_MARK = re.compile(r"(?:^|[\s（()）：:，,])[（(]?\s*([A-D])[.．、]")
 
 
+
+
+# 选择题选项：把同一行的 A. B. C. D. 拆到各自一行，避免挤成一坨
+_CHOICE_OPT = re.compile(r"[ \t]+([A-D])[.．、][ \t]*")
+
+
+def _format_choice(content: str) -> str:
+    return _CHOICE_OPT.sub(lambda m: "\n" + m.group(1) + ". ", content)
 def _space_kind(content: str) -> str:
     """按题型决定留白：填空→横线，选择→几乎不留，其余（解答）→ 大方框。"""
-    if _FILL_RE.search(content or ""):
+    c = content or ""
+    if _FILL_RE.search(c):
         return "fill"
-    if _CHOICE_RE.search(content or ""):
+    if len(set(_OPTION_MARK.findall(c))) >= 2:
+        return "choice"
+    if _CHOICE_RE.search(c):
         return "choice"
     return "solve"
 
@@ -358,10 +371,11 @@ def build_blank_paper(title: str, items: list[dict]) -> bytes:
     for it in items:
         content = it.get("content") or ""
         kind = _space_kind(content)
-        # 用可流动的空段落留白（固定高度 div 会导致 Story 跨页截断）
-        if kind == "fill":
-            space = '<p class="fill">&nbsp;</p>'
-        elif kind == "choice":
+        if kind == "choice":
+            content = _format_choice(content)
+            space = ""
+        elif kind == "fill":
+            # 填空题不加横线（题干里已有下划线）
             space = ""
         else:
             # 约 1/5 页的答题空
