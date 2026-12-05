@@ -229,10 +229,7 @@ export const api = {
           order_index: number;
         }[]
       >(`/documents/${id}/chunks`),
-    extractProblems: (id: number) =>
-      request<{ problems: ImpProblem[]; count: number }>(`/documents/${id}/extract-problems`, {
-        method: "POST",
-      }),
+
     extractProblemsAsync: (id: number) =>
       request<{ task_id: string }>(`/documents/${id}/extract-problems-async`, { method: "POST" }),
     problemsProgress: (taskId: string) =>
@@ -244,16 +241,7 @@ export const api = {
         error: string | null;
       }>(`/documents/extract-problems/progress/${taskId}`),
     remove: (id: number) => request<void>(`/documents/${id}`, { method: "DELETE" }),
-    importPdf: async (file: File) => {
-      const fd = new FormData();
-      fd.append("file", file);
-      const res = await fetch(`${BASE}/documents/import-pdf`, {
-        method: "POST",
-        body: fd,
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return (await res.json()) as { id: number; chunks: number };
-    },
+
     solutionsImport: async (file: File) => {
       const fd = new FormData();
       fd.append("file", file);
@@ -449,6 +437,9 @@ export const api = {
           source_name: string | null;
           answer: string | null;
         }[];
+        answer_book_id: number | null;
+        blank_pdf: string | null;
+        answer_pdf: string | null;
       }>(`/papers/${id}`),
     create: (title: string, problemIds: number[]) =>
       request<{ id: number }>("/papers", {

@@ -47,10 +47,25 @@ def _cases_to_substack(latex: str) -> str:
 
     def repl(m: re.Match) -> str:
         rows = [r.strip() for r in m.group(1).split(r"\\") if r.strip()]
-        out = []
+        parsed: list[tuple[str, str]] = []
         for row in rows:
             parts = [p.strip() for p in row.split("&")]
-            out.append(r"\ ".join(p for p in parts if p))
+            expr = parts[0] if parts else ""
+            cond = " ".join(p for p in parts[1:] if p)
+            parsed.append((expr, cond))
+        # mathtext 只有 \substack（每行居中）：把较短的表达式补空格补到同宽，
+        # 这样第一列（表达式）和后面的条件列都能左对齐。
+        # 宽度用真实渲染结果量（_render_png 返回 100dpi 像素数 = pt），
+        # 一个 \ 控制空格约 2.3pt。
+        widths = []
+        for expr, _ in parsed:
+            r = _render_png(_prep(expr))
+            widths.append(float(r[1]) if r else _est_width(expr))
+        maxw = max(widths) if widths else 0.0
+        out = []
+        for (expr, cond), w in zip(parsed, widths):
+            pad = r"\quad " * max(0, round((maxw - w) / 5.0))
+            out.append(f"{expr}{pad}" + (rf"\ {cond}" if cond else ""))
         return r"\left\{\substack{" + r" \\ ".join(out) + r"}\right."
 
     return re.sub(r"\\begin\{cases\}([\s\S]*?)\\end\{cases\}", repl, latex)
@@ -411,11 +426,8 @@ def _choice_html(content: str, num: int) -> str | None:
         cells = "".join(f'<td>{letter}. {rich(text)}</td>' for letter, text in chunk)
         rows.append(f"<tr>{cells}</tr>")
     return f'{stem_html}<table class="opts">{"".join(rows)}</table>'
-_CHOICE_OPT = re.compile(r"[ \t]+([A-D])[.．、][ \t]*")
 
 
-def _format_choice(content: str) -> str:
-    return _CHOICE_OPT.sub(lambda m: "\n" + m.group(1) + ". ", content)
 def _space_kind(content: str) -> str:
     """按题型决定留白：填空→横线，选择→几乎不留，其余（解答）→ 大方框。"""
     c = content or ""

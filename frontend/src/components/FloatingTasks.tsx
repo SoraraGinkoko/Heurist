@@ -25,7 +25,7 @@ export function FloatingTasks() {
             )}
             <span
               className={`relative inline-flex h-2.5 w-2.5 rounded-full ${
-                running.length > 0 ? "bg-primary-soft0" : "bg-green-500"
+                running.length > 0 ? "bg-primary" : "bg-green-500"
               }`}
             />
           </span>
@@ -67,7 +67,7 @@ export function FloatingTasks() {
                         ? "bg-red-500"
                         : t.status === "done"
                           ? "bg-green-500"
-                          : "bg-primary-soft0"
+                          : "bg-primary"
                     }`}
                     style={{ width: `${Math.max(2, t.progress)}%` }}
                   />

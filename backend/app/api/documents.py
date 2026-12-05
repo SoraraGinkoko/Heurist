@@ -5,7 +5,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import SessionLocal, get_db
@@ -484,9 +484,8 @@ async def _run_answer_book(task_id: str, document_id: int) -> None:
     task = _DOC_TASKS[task_id]
     try:
         from app.services import problems as problem_service
-        from app.services.answer_resolve import find_bank_match_by_content
+        from app.services.answer_resolve import find_bank_match_by_content, resolve_answer
         from app.services.pdf_book import build_answer_book
-        from app.services.solve import solve_problem
 
         async with SessionLocal() as db:
             doc = await db.get(Document, document_id)
@@ -529,59 +528,37 @@ async def _run_answer_book(task_id: str, document_id: int) -> None:
                 task["stage"] = f"解析第 {i}/{total} 题"
                 task["progress"] = int(100 * (i - 1) / max(1, total))
                 content = p.get("content") or ""
-                answer = p.get("answer")
-                analysis = p.get("analysis")
                 linked_id = p.get("linked_problem_id")
-                matched_id = None
-                source = "ai"
-
-                if answer and str(answer).strip():
-                    source = "problem"
-                else:
-                    bp = None
-                    if linked_id:
-                        bp = await db.get(Problem, linked_id)
-                    if bp is None or not (bp.answer and bp.answer.strip()):
-                        bp = await find_bank_match_by_content(db, content)
-                    if bp is not None and bp.answer and bp.answer.strip():
-                        answer, analysis, source, matched_id = bp.answer, bp.analysis, "bank", bp.id
-                    else:
-                        # 新题：AI 解出后自动入库，使其有 id、可勾错题
-                        newp = Problem(
-                            content=content,
-                            answer=answer,
-                            analysis=analysis,
-                            source_name=doc.source_name,
-                            review_status="pending",
-                            solution_source="ai",
-                        )
-                        db.add(newp)
-                        await db.flush()
-                        new_id = newp.id
-                        solved = await solve_problem(db, newp)
-                        answer = solved.get("answer") or answer
-                        analysis = solved.get("steps") or analysis
-                        source = "ai"
-                        matched_id = new_id
-                        # 用 SQL 写回解出的答案，避免 commit 后读已过期对象
-                        await db.execute(
-                            update(Problem)
-                            .where(Problem.id == new_id)
-                            .values(answer=answer, analysis=analysis)
-                        )
-
+                # 找到对应的题库题目；尚未入库的先建一条，便于解题与勾错题
+                prob = await db.get(Problem, linked_id) if linked_id else None
+                if prob is None:
+                    prob = await find_bank_match_by_content(db, content)
+                if prob is None:
+                    prob = Problem(
+                        content=content,
+                        answer=p.get("answer"),
+                        analysis=p.get("analysis"),
+                        source_name=doc.source_name,
+                        review_status="pending",
+                        solution_source="ai",
+                    )
+                    db.add(prob)
+                    await db.flush()
+                # 统一解析：原题答案 → 题库同题 → AI（解完回写题库）
+                r = await resolve_answer(db, prob)
+                source = r.get("source") or "ai"
                 label = {
                     "problem": "原题答案",
-                    "bank": f"题库 #{matched_id or linked_id}",
+                    "bank": f"题库 #{r.get('matched_id')}",
                     "ai": "AI 策略解",
                 }.get(source, str(source))
                 entries.append(
                     {
                         "index": i,
-                        "problem_id": linked_id or matched_id,
+                        "problem_id": prob.id,
                         "content": content,
-                        "answer": answer,
-                        "analysis": analysis,
+                        "answer": r.get("answer"),
+                        "analysis": r.get("analysis"),
                         "source": source,
                         "source_label": label,
                     }

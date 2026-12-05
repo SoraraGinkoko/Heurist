@@ -83,7 +83,32 @@ async def get_paper(paper_id: int, db: AsyncSession = Depends(get_db)):
         }
         for it in paper.items
     ]
-    return {**_summary(paper), "items": items}
+    # 已生成过的 PDF / 答案册要能刷新后继续访问
+    from app.models import AnswerBook
+
+    latest_book = await db.scalar(
+        select(AnswerBook.id)
+        .where(AnswerBook.paper_id == paper_id)
+        .order_by(AnswerBook.id.desc())
+        .limit(1)
+    )
+    blank_pdf = (
+        f"/static/papers/paper_{paper_id}_blank.pdf"
+        if (Path("data") / "papers" / f"paper_{paper_id}_blank.pdf").exists()
+        else None
+    )
+    answer_pdf = (
+        f"/static/answers/paper_{paper_id}.pdf"
+        if (Path("data") / "answers" / f"paper_{paper_id}.pdf").exists()
+        else None
+    )
+    return {
+        **_summary(paper),
+        "items": items,
+        "answer_book_id": latest_book,
+        "blank_pdf": blank_pdf,
+        "answer_pdf": answer_pdf,
+    }
 
 
 @router.patch("/{paper_id}")

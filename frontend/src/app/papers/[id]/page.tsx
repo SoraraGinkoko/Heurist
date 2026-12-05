@@ -49,6 +49,9 @@ export default function PaperDetailPage() {
       .then((p) => {
         setPaper(p);
         setTitleDraft(p.title);
+        setBookId(p.answer_book_id ?? null);
+        setBlankPdf(p.blank_pdf ?? null);
+        setAnswerPdf(p.answer_pdf ?? null);
       })
       .catch((e: Error) => setError(e.message));
   }, [id]);

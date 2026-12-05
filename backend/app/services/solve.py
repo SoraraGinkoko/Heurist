@@ -146,6 +146,14 @@ async def solve_problem(db: AsyncSession, problem: Problem) -> dict:
         "has_standard_answer": bool(panswer and panswer.strip()),
         "solution_source": psource,
     }
+    # 回写题目：AI 解出的答案落库，避免每次生成答案册都重解
+    if data.get("answer"):
+        problem.answer = data.get("answer")
+        if data.get("steps"):
+            problem.analysis = data.get("steps")
+        problem.solution_source = "ai"
+        db.add(problem)
+
     await db.commit()
     logger.info("solved problem %s (no_strategy=%s)", pid, result["no_strategy"])
     return result

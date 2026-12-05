@@ -110,42 +110,7 @@ async def apply_lecture_strategies(
     return {"created": created, "merged": merged, "skipped": skipped}
 
 
-async def apply_combined(
-    db: AsyncSession, chunk: DocumentChunk, existing: list[Technique]
-) -> dict:
-    """一次调用同时产出策略 + 知识点，由 AI 判断该归哪种。"""
-    from sqlalchemy import select
 
-    from app.models import Chapter
-    from app.services.knowledge_extract import apply_content_items
-
-    chapters = list((await db.scalars(select(Chapter).order_by(Chapter.sort_order))).all())
-    messages = [
-        {"role": "system", "content": LECTURE_COMBINED_PROMPT},
-        {
-            "role": "user",
-            "content": build_combined_user_prompt(
-                chunk.heading,
-                chunk.content,
-                _existing_brief(existing),
-                [c.name for c in chapters],
-            ),
-        },
-    ]
-    data = await chat_json(messages, purpose="lecture")
-    strategies = data.get("strategies", []) if isinstance(data, dict) else []
-    contents = data.get("contents", []) if isinstance(data, dict) else []
-
-    created, merged, skipped = await _apply_strategy_items(db, chunk, existing, strategies)
-    knowledge = await apply_content_items(db, chunk, contents)
-    await db.commit()
-    logger.info(
-        "chunk %s -> strategies %d/%d, contents %d",
-        chunk.id,
-        len(created),
-        len(merged),
-        knowledge["contents"],
-    )
     return {"created": created, "merged": merged, "skipped": skipped, "knowledge": knowledge}
 
 

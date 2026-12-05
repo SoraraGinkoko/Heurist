@@ -17,8 +17,7 @@ async def find_bank_match_by_content(
     exclude_ids: set[int] | None = None,
     max_hamming: int = 10,
 ) -> Problem | None:
-    """按题干内容在题库里找同题：精确归一化 > 语义向量 > SimHash。"""
-    from app.services import embedding
+    """按题干内容在题库里找同题：精确归一化 > SimHash（语义向量已停用，见下）。"""
 
     target = normalize(content)
     if not target:
@@ -43,7 +42,6 @@ async def find_bank_match_by_content(
     # 2. 语义向量（已停用）：实测 bge-small-zh 对数学题区分度不足——
     #    不同题的余弦 0.84~0.95，与同题的 0.93~0.95 完全重叠，会误链不同题（错答案）。
     #    保留精确归一化 + SimHash；「换变量/改表述」这类语义判重改用 LLM 判断更可靠。
-    _ = embedding  # 保留导入，便于后续换更好的模型时启用
 
     # 3. SimHash 兜底
     scored: list[tuple[int, int, Problem]] = []
@@ -96,17 +94,8 @@ async def resolve_answer(db: AsyncSession, problem: Problem) -> dict:
             "analysis": match.analysis,
         }
 
-    # 3. 策略库解 —— 解完回写题库，避免每次生成答案册都重复解题
+    # 3. 策略库解（solve_problem 内部会回写题库）
     solved = await solve_problem(db, problem)
-    answer = solved.get("answer")
-    analysis = solved.get("steps")
-    if answer and answer.strip():
-        problem.answer = answer
-        problem.analysis = analysis
-        problem.solution_source = "ai"  # AI 生成，不参与策略提取
-        db.add(problem)
-        await db.commit()
-        logger.info("problem %s solved by AI and persisted", problem.id)
     return {
         "problem_id": problem.id,
         "source": "ai",
