@@ -336,6 +336,8 @@ h1 { font-size: 16pt; text-align: center; margin: 0 0 4px 0; }
 .qtext { white-space: pre-wrap; }
 .fill { border-bottom: 1px solid #999; margin: 8px 0 2px 0; }
 .gap { line-height: 2; }
+.opts { width: 100%; border-collapse: collapse; margin: 1px 0 2px 0; }
+.opts td { padding: 0 10px 0 0; vertical-align: top; }
 p { margin: 0; }
 """
 
@@ -347,7 +349,59 @@ _OPTION_MARK = re.compile(r"(?:^|[\s（()）：:，,])[（(]?\s*([A-D])[.．、]
 
 
 
-# 选择题选项：把同一行的 A. B. C. D. 拆到各自一行，避免挤成一坨
+# 选项拆分与宽度估算
+_OPT_SEQ = re.compile(r"(?:(?<=\n)|(?<=\s)|^)([A-D])[.．、][ \t]*")
+_CONTENT_W = 520.0  # A4 去掉左右页边距后的可用宽度（pt）
+
+
+def _split_choice(content: str) -> tuple[str, list[tuple[str, str]]] | None:
+    ms = list(_OPT_SEQ.finditer(content or ""))
+    if len({m.group(1) for m in ms}) < 2:
+        return None
+    stem = content[: ms[0].start()].strip()
+    opts: list[tuple[str, str]] = []
+    for i, m in enumerate(ms):
+        end = ms[i + 1].start() if i + 1 < len(ms) else len(content)
+        opts.append((m.group(1), content[m.end() : end].strip()))
+    return stem, opts
+
+
+def _est_width(md: str) -> float:
+    """粗估一段（含 LaTeX）渲染宽度，用于决定一行放几个选项。"""
+    w = 0.0
+    i = 0
+    while i < len(md):
+        if md[i] == "$":
+            j = md.find("$", i + 1)
+            if j > i:
+                w += len(md[i + 1 : j]) * 5.0
+                i = j + 1
+                continue
+        w += 10.0 if ord(md[i]) > 0x2E80 else 5.0
+        i += 1
+    return w
+
+
+def _choice_html(content: str) -> str | None:
+    split = _split_choice(content)
+    if split is None:
+        return None
+    stem, opts = split
+    widths = [_est_width(t) + 16 for _, t in opts]  # +16 给「A. 」前缀和间距
+    # 表格列等宽，所以按「最宽的那个选项」判断能放几列
+    if max(widths) <= _CONTENT_W / 4:
+        cols = 4
+    elif max(widths) <= _CONTENT_W / 2:
+        cols = 2
+    else:
+        cols = 1
+    rows = []
+    for i in range(0, len(opts), cols):
+        chunk = opts[i : i + cols]
+        cells = "".join(f'<td>{letter}. {rich(text)}</td>' for letter, text in chunk)
+        rows.append(f"<tr>{cells}</tr>")
+    stem_html = f'<div class="qtext">{rich(stem)}</div>' if stem else ""
+    return f'{stem_html}<table class="opts">{"".join(rows)}</table>'
 _CHOICE_OPT = re.compile(r"[ \t]+([A-D])[.．、][ \t]*")
 
 
@@ -372,17 +426,19 @@ def build_blank_paper(title: str, items: list[dict]) -> bytes:
         content = it.get("content") or ""
         kind = _space_kind(content)
         if kind == "choice":
-            content = _format_choice(content)
+            body = _choice_html(content)
             space = ""
         elif kind == "fill":
             # 填空题不加横线（题干里已有下划线）
+            body = f'<div class="qtext">{rich(content) or ""}</div>'
             space = ""
         else:
+            body = f'<div class="qtext">{rich(content) or ""}</div>'
             # 约 1/5 页的答题空
             space = '<p class="gap">&nbsp;</p>' * 4
         blocks.append(
             f'<div class="bq"><div class="bno">第 {it["index"]} 题</div>'
-            f'<div class="qtext">{rich(content) or "（题干缺失）"}</div>{space}</div>'
+            f'{body or ""}{space}</div>'
         )
 
     html_doc = (
