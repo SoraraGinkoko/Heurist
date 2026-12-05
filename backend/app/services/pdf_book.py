@@ -66,6 +66,9 @@ def _prep(latex: str) -> str:
     t = _cases_to_substack(t)
     # \bigg| \Big| \big| 等 → 普通竖线（mathtext 不支持可变大小的竖线）
     t = re.sub(r"\\(?:bigg|Bigg|big|Big)\|", "|", t)
+    # mathtext 在复杂表达式里不支持 \underline{...}：空白型换成下划线字符，其余去掉下划线
+    t = re.sub(r"\\underline\{\s*(?:\\quad|\\;|\\,|\\ |~|\\hspace\{[^{}]*\})\s*\}", r"\\_\\_\\_", t)
+    t = re.sub(r"\\underline\{(.+?)\}", r"\1", t)
     t = re.sub(r"\\([dt]?)frac(\d)(\d)", r"\\\1frac{\2}{\3}", t)
     return t
 
@@ -342,15 +345,15 @@ p { margin: 0; }
 """
 
 _FILL_RE = re.compile(r"_{2,}|\\_")
-_CHOICE_RE = re.compile(r"[（(]\s*[A-D]?\s*[)）]")
+_CHOICE_RE = re.compile(r"[（(]\s*[A-D]\s*[)）]")
 # 选择题判定：题干里出现 A./B./C./D. 这类选项标记（至少两个不同选项）
-_OPTION_MARK = re.compile(r"(?:^|[\s（()）：:，,])[（(]?\s*([A-D])[.．、]")
+_OPTION_MARK = re.compile(r"(?:^|[\s（()）：:，,])[（(]?\s*([A-D])[)）.．、]")
 
 
 
 
 # 选项拆分与宽度估算
-_OPT_SEQ = re.compile(r"(?:(?<=\n)|(?<=\s)|^)([A-D])[.．、][ \t]*")
+_OPT_SEQ = re.compile(r"(?:(?<=\n)|(?<=\s)|^)[（(]?([A-D])[)）.．、][ \t]*")
 _CONTENT_W = 520.0  # A4 去掉左右页边距后的可用宽度（pt）
 
 
@@ -387,8 +390,12 @@ def _choice_html(content: str) -> str | None:
     if split is None:
         return None
     stem, opts = split
+    stem_html = f'<div class="qtext">{rich(stem)}</div>' if stem else ""
+    # 含公式的选项：表格单元格里图文基线对不齐（pymupdf Story 限制），改用每个选项一行
+    if any("$" in t for _, t in opts):
+        lines = "".join(f'<div class="qtext">{letter}. {rich(text)}</div>' for letter, text in opts)
+        return stem_html + lines
     widths = [_est_width(t) + 16 for _, t in opts]  # +16 给「A. 」前缀和间距
-    # 表格列等宽，所以按「最宽的那个选项」判断能放几列
     if max(widths) <= _CONTENT_W / 4:
         cols = 4
     elif max(widths) <= _CONTENT_W / 2:
@@ -400,7 +407,6 @@ def _choice_html(content: str) -> str | None:
         chunk = opts[i : i + cols]
         cells = "".join(f'<td>{letter}. {rich(text)}</td>' for letter, text in chunk)
         rows.append(f"<tr>{cells}</tr>")
-    stem_html = f'<div class="qtext">{rich(stem)}</div>' if stem else ""
     return f'{stem_html}<table class="opts">{"".join(rows)}</table>'
 _CHOICE_OPT = re.compile(r"[ \t]+([A-D])[.．、][ \t]*")
 
@@ -426,7 +432,7 @@ def build_blank_paper(title: str, items: list[dict]) -> bytes:
         content = it.get("content") or ""
         kind = _space_kind(content)
         if kind == "choice":
-            body = _choice_html(content)
+            body = _choice_html(content) or f'<div class="qtext">{rich(content) or ""}</div>'
             space = ""
         elif kind == "fill":
             # 填空题不加横线（题干里已有下划线）
