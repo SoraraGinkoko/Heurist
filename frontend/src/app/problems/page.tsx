@@ -10,7 +10,7 @@ import {
   toProblemFilters,
   type ProblemFilterValue,
 } from "@/components/ProblemFilterBar";
-import { RichMath } from "@/components/Latex";
+import { ProblemContent } from "@/components/ProblemContent";
 import { useTasks } from "@/components/TaskProvider";
 import { DedupePanel } from "@/components/DedupePanel";
 
@@ -253,7 +253,7 @@ export default function ProblemsPage() {
                         <span className="rounded bg-canvas px-1.5 py-0.5 text-xs text-muted">未分析</span>
                       )}
                     </span>
-                    <div className="mt-1 line-clamp-2 text-ink"><RichMath text={p.content} /></div>
+                    <div className="mt-1 line-clamp-2 text-ink"><ProblemContent text={p.content} /></div>
                   </td>
                   <td className="px-4 py-3 text-muted">
                     {subjectName(p.subject_id)} / {chapterName(p.chapter_id)}

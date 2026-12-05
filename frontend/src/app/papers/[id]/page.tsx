@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import { api } from "@/lib/api";
 import { useTasks } from "@/components/TaskProvider";
-import { RichMath } from "@/components/Latex";
+import { ProblemContent } from "@/components/ProblemContent";
 
 interface Item {
   id: number;
@@ -217,7 +217,7 @@ export default function PaperDetailPage() {
               </button>
             </div>
             <div className="text-sm text-ink">
-              <RichMath text={it.content ?? ""} />
+              <ProblemContent text={it.content ?? ""} />
             </div>
           </div>
         ))}

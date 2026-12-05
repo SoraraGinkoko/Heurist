@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
-import { RichMath } from "@/components/Latex";
+import { ProblemContent } from "@/components/ProblemContent";
 import {
   ProblemFilterBar,
   emptyProblemFilters,
@@ -152,7 +152,7 @@ export default function NewPaperPage() {
                   </button>
                 </div>
                 <div className="line-clamp-3 text-sm text-ink">
-                  <RichMath text={p.content ?? ""} />
+                  <ProblemContent text={p.content ?? ""} />
                 </div>
               </div>
             ))}

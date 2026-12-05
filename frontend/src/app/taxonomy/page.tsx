@@ -97,7 +97,7 @@ export default function TaxonomyPage() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold">知识体系</h1>
+      <h1 className="text-2xl font-bold">知识管理</h1>
       <p className="mt-1 text-sm text-muted">知识点、题型、解题技巧三大体系（当前为第一阶段骨架，可增删）。</p>
       {error && <p className="mt-3 rounded bg-red-50 p-3 text-sm text-danger">{error}</p>}
 

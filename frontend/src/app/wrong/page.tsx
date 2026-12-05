@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
 import { RichMath } from "@/components/Latex";
+import { ProblemContent } from "@/components/ProblemContent";
 
 interface WrongRow {
   problem_id: number;
@@ -55,7 +56,7 @@ export default function WrongPage() {
               </button>
             </div>
             <div className="mt-2 text-sm text-ink">
-              <RichMath text={r.content ?? ""} />
+              <ProblemContent text={r.content ?? ""} />
             </div>
             <div className="mt-1 text-sm text-muted">
               答案：<RichMath text={r.answer ?? "（无）"} />

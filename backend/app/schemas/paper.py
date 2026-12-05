@@ -14,6 +14,3 @@ class PaperRename(BaseModel):
 class PaperAddItems(BaseModel):
     problem_ids: list[int] = []
 
-
-class PaperCheck(BaseModel):
-    wrong_problem_ids: list[int] = []

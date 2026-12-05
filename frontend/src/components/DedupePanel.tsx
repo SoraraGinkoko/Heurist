@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import { RichMath } from "@/components/Latex";
+import { ProblemContent } from "@/components/ProblemContent";
 
 interface DupProblem {
   id: number;
@@ -138,7 +138,7 @@ export function DedupePanel({ onDeleted }: { onDeleted?: () => void }) {
                       {selected.has(p.id) ? " · 将删除" : " · 保留"}
                     </div>
                     <div className="mt-1 text-sm text-ink">
-                      <RichMath text={p.content} />
+                      <ProblemContent text={p.content} />
                     </div>
                   </div>
                 </label>

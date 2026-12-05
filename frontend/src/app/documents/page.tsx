@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import type { ImpProblem } from "@/lib/types";
 import { RichMath } from "@/components/Latex";
+import { ProblemContent } from "@/components/ProblemContent";
 import { useTasks } from "@/components/TaskProvider";
 
 interface Doc {
@@ -370,7 +371,7 @@ export default function DocumentsPage() {
                   onChange={(e) => updateProblem(i, { content: e.target.value })}
                 />
                 <div className="mt-1 text-sm text-ink">
-                  <RichMath text={p.content} />
+                  <ProblemContent text={p.content} />
                 </div>
               </div>
             ))}
