@@ -42,30 +42,64 @@ img { vertical-align: middle; }
 """
 
 
+# mathtext 间距命令的实测宽度（100dpi，单位 px=pt）
+_SPACE_UNITS = ((r"\qquad", 19), (r"\quad", 10), (r"\;", 3), (r"\,", 2))
+
+
+def _space_pad(px: float) -> str:
+    """用间距命令拼出约 px 宽的空白（最小粒度 2px，误差 ≤1px）。"""
+    n = int(round(px))
+    out: list[str] = []
+    for cmd, unit in _SPACE_UNITS:
+        while n >= unit:
+            out.append(cmd)
+            n -= unit
+    return "".join(out)
+
+
+def _tex_width(tex: str) -> float:
+    """真实渲染宽度（100dpi 像素 = pt）。"""
+    r = _render_png(_prep(tex))
+    return float(r[1]) if r else _est_width(tex)
+
+
 def _cases_to_substack(latex: str) -> str:
-    """把 \\begin{cases}...\\end{cases} 转成 mathtext 支持的 \\left\\{\\substack{..}\\right.。"""
+    """把 cases 环境转成 mathtext 支持的 \\left\\{\\substack{..}\\right.。
+
+    mathtext 只有 \\substack 且每行居中，所以按实测宽度做两处补齐：
+      1. 表达式补到 max(表达式宽度) —— 逗号落在同一列；
+      2. 行尾补到 max(整行宽度) —— 居中后左边缘仍一致。
+    逗号固定在 max(表达式) 的右边缘，即「最长表达式后一个字符」。
+    """
 
     def repl(m: re.Match) -> str:
         rows = [r.strip() for r in m.group(1).split(r"\\") if r.strip()]
-        parsed: list[tuple[str, str]] = []
+        parsed: list[tuple[str, str, str]] = []
         for row in rows:
             parts = [p.strip() for p in row.split("&")]
             expr = parts[0] if parts else ""
+            punct = ""
+            if expr and expr[-1] in ",.，。;；":
+                punct, expr = expr[-1], expr[:-1].rstrip()
             cond = " ".join(p for p in parts[1:] if p)
-            parsed.append((expr, cond))
-        # mathtext 只有 \substack（每行居中）：把较短的表达式补空格补到同宽，
-        # 这样第一列（表达式）和后面的条件列都能左对齐。
-        # 宽度用真实渲染结果量（_render_png 返回 100dpi 像素数 = pt），
-        # 一个 \ 控制空格约 2.3pt。
-        widths = []
-        for expr, _ in parsed:
-            r = _render_png(_prep(expr))
-            widths.append(float(r[1]) if r else _est_width(expr))
-        maxw = max(widths) if widths else 0.0
-        out = []
-        for (expr, cond), w in zip(parsed, widths):
-            pad = r"\quad " * max(0, round((maxw - w) / 5.0))
-            out.append(f"{expr}{pad}" + (rf"\ {cond}" if cond else ""))
+            parsed.append((expr, punct, cond))
+        if not parsed:
+            return m.group(0)
+
+        ew = [_tex_width(e) for e, _, _ in parsed]
+        cw = [_tex_width(c) for _, _, c in parsed]
+        punct_w = _tex_width(",")
+        gap = 10.0  # 列间隔固定用 \quad
+        max_expr = max(ew)
+        max_total = max_expr + punct_w + gap + max(cw)
+
+        out: list[str] = []
+        for (expr, punct, cond), we, wc in zip(parsed, ew, cw):
+            pad_col = _space_pad(max_expr - we)
+            row_total = max_expr + punct_w + gap + wc
+            pad_end = _space_pad(max_total - row_total)
+            tail = rf"\quad {cond}" if cond else ""
+            out.append(f"{expr}{pad_col}{punct}{tail}{pad_end}")
         return r"\left\{\substack{" + r" \\ ".join(out) + r"}\right."
 
     return re.sub(r"\\begin\{cases\}([\s\S]*?)\\end\{cases\}", repl, latex)
@@ -124,6 +158,32 @@ def _img_tag(png: bytes, w: int, h: int) -> str:
     )
 
 
+def _typst_math_img(latex: str) -> str | None:
+    """分段函数走 Typst 渲染：cases 原生两列左对齐，无需补空格。
+
+    转换器不支持的写法返回 None，由 mathtext 兜底（保证不会比现在更差）。
+    """
+    try:
+        import struct
+
+        import typst
+
+        from app.services.latex2typst import latex_to_typst
+
+        body = latex_to_typst(latex)
+        src = (
+            "#set page(width: auto, height: auto, margin: 1pt)\n"
+            f"#set text(size: {_MATH_SIZE}pt)\n"
+            f"$ {body} $"
+        ).encode("utf-8")
+        png = typst.compile(src, format="png", ppi=_MATH_DPI)
+        w, h = struct.unpack(">II", png[16:24])
+        scale = _MATH_BASE_DPI / _MATH_DPI
+        return _img_tag(png, max(1, round(w * scale)), max(1, round(h * scale)))
+    except Exception:  # noqa: BLE001
+        logger.info("Typst 渲染失败，回退 mathtext: %s", latex[:60])
+        return None
+
 def _math_img(latex: str) -> str | None:
     """把一段 LaTeX 渲染成 base64 PNG，失败或含中文返回 None。"""
     if _CJK.search(latex):
@@ -132,30 +192,12 @@ def _math_img(latex: str) -> str | None:
     if key in _MATH_CACHE:
         return _MATH_CACHE[key]
 
-    # 分段函数：把「f(x) =」前缀和 cases 分开渲染，再垂直居中拼成一张图
-    m = re.search(r"\\begin\{cases\}", latex)
-    if m and latex[: m.start()].strip():
-        prefix = _render_png(_prep(latex[: m.start()]))
-        cases = _render_png(_prep(latex[m.start():]))
-        if prefix and cases:
-            from PIL import Image
-
-            a = Image.open(io.BytesIO(prefix[0])).convert("RGBA")
-            b = Image.open(io.BytesIO(cases[0])).convert("RGBA")
-            h = max(a.height, b.height)
-            canvas = Image.new("RGBA", (a.width + b.width, h), (0, 0, 0, 0))
-            canvas.paste(a, (0, (h - a.height) // 2))
-            canvas.paste(b, (a.width, (h - b.height) // 2))
-            out = io.BytesIO()
-            canvas.save(out, format="PNG")
-            scale = _MATH_BASE_DPI / _MATH_DPI
-            html_img = _img_tag(
-                out.getvalue(),
-                max(1, round((a.width + b.width) * scale)),
-                max(1, round(h * scale)),
-            )
-            _MATH_CACHE[key] = html_img
-            return html_img
+    # 分段函数：Typst 原生两列对齐（失败则回退 mathtext）
+    if "\\begin{cases}" in latex:
+        typst_img = _typst_math_img(latex)
+        if typst_img:
+            _MATH_CACHE[key] = typst_img
+            return typst_img
 
     png = _render_png(_prep(latex))
     if png is None:
