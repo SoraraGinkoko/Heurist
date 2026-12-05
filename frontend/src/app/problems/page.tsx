@@ -21,7 +21,7 @@ const REVIEW_LABELS: Record<string, string> = {
 };
 
 export default function ProblemsPage() {
-  const { track } = useTasks();
+  const { run } = useTasks();
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [filters, setFilters] = useState<ProblemFilterValue>(emptyProblemFilters);
@@ -32,8 +32,6 @@ export default function ProblemsPage() {
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [analyzingBatch, setAnalyzingBatch] = useState(false);
-  const [batchProgress, setBatchProgress] = useState(0);
-  const [batchStage, setBatchStage] = useState("");
   const [batchMsg, setBatchMsg] = useState<string | null>(null);
   const [showDedupe, setShowDedupe] = useState(false);
 
@@ -91,28 +89,16 @@ export default function ProblemsPage() {
     if (ids.length === 0) return;
     setAnalyzingBatch(true);
     setBatchMsg(null);
-    setBatchProgress(0);
-    setBatchStage("准备中…");
     try {
       const start = await api.techniques.extractBatch(ids);
-      track("strategy", start.task_id, "策略提取");
-      for (;;) {
-        await new Promise((r) => setTimeout(r, 2000));
-        const data = await api.techniques.batchProgress(start.task_id);
-        setBatchProgress(data.progress ?? 0);
-        setBatchStage(data.stage ?? "");
-        if (data.status === "done") {
-          const r = data.result;
-          setBatchMsg(
-            `完成：新建 ${r?.created ?? 0} 条，并入 ${r?.merged ?? 0} 条` +
-              (r?.skipped ? `，跳过 ${r.skipped} 题（已分析）` : "") +
-              (r?.errors?.length ? `，${r.errors.length} 题失败` : ""),
-          );
-          load();
-          return;
-        }
-        if (data.status === "error") throw new Error(data.error ?? "分析失败");
-      }
+      const data = await run(() => api.techniques.batchProgress(start.task_id), "策略提取");
+      const r = data.result;
+      setBatchMsg(
+        `完成：新建 ${r?.created ?? 0} 条，并入 ${r?.merged ?? 0} 条` +
+          (r?.skipped ? `，跳过 ${r.skipped} 题（已分析）` : "") +
+          (r?.errors?.length ? `，${r.errors.length} 题失败` : ""),
+      );
+      load();
     } catch (e) {
       setBatchMsg(e instanceof Error ? e.message : String(e));
     } finally {
@@ -197,9 +183,6 @@ export default function ProblemsPage() {
               清空选择（{selected.size}）
             </button>
           </>
-        )}
-        {analyzingBatch && (
-          <span className="text-sm text-muted">{batchStage} {batchProgress}%</span>
         )}
         {batchMsg && <span className="text-sm text-primary">{batchMsg}</span>}
       </div>

@@ -40,7 +40,7 @@ const TYPE_LABELS: Record<string, string> = {
 const inputCls = "w-full rounded border border-line px-2 py-1 text-sm font-mono";
 
 export default function DocumentsPage() {
-  const { track } = useTasks();
+  const { run } = useTasks();
   const [docs, setDocs] = useState<Doc[]>([]);
   const [docId, setDocId] = useState<number | null>(null);
   const [docTitle, setDocTitle] = useState("");
@@ -102,25 +102,17 @@ export default function DocumentsPage() {
       setError(null);
       try {
         const start = await api.documents.extractProblemsAsync(id);
-        track("doc-problems", start.task_id, "题目结构化");
-        for (;;) {
-          await new Promise((r) => setTimeout(r, 2000));
-          const data = await api.documents.problemsProgress(start.task_id);
-          if (data.status === "done") {
-            const list = data.problems ?? [];
-            setProblems(list);
-            setMsg(`识别到 ${list.length} 道题`);
-            return;
-          }
-          if (data.status === "error") throw new Error(data.error ?? "结构化失败");
-        }
+        const data = await run(() => api.documents.problemsProgress(start.task_id), "题目结构化");
+        const list = data.problems ?? [];
+        setProblems(list);
+        setMsg(`识别到 ${list.length} 道题`);
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e));
       } finally {
         setLoadingProblems(false);
       }
     },
-    [track],
+    [run],
   );
 
   const extractLectureAll = async (id: number) => {
@@ -128,20 +120,12 @@ export default function DocumentsPage() {
     setMsg(null);
     try {
       const start = await api.documents.extractLectureAsync(id);
-      track("doc-lecture", start.task_id, "讲义提取");
-      for (;;) {
-        await new Promise((r) => setTimeout(r, 2000));
-        const data = await api.documents.extractLectureProgress(start.task_id);
-        if (data.status === "done") {
-          const r = data.result;
-          setMsg(
-            `策略 新建 ${r?.strategies_created ?? 0} / 并入 ${r?.strategies_merged ?? 0}；` +
-              `知识点 内容 ${r?.knowledge_contents ?? 0} 条 / 新建 ${r?.new_kps ?? 0} 个`,
-          );
-          return;
-        }
-        if (data.status === "error") throw new Error(data.error ?? "提取失败");
-      }
+      const data = await run(() => api.documents.extractLectureProgress(start.task_id), "讲义提取");
+      const r = data.result;
+      setMsg(
+        `策略 新建 ${r?.strategies_created ?? 0} / 并入 ${r?.strategies_merged ?? 0}；` +
+          `知识点 内容 ${r?.knowledge_contents ?? 0} 条 / 新建 ${r?.new_kps ?? 0} 个`,
+      );
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -153,18 +137,10 @@ export default function DocumentsPage() {
     setAnswerPdf(null);
     try {
       const start = await api.documents.answerBookAsync(id);
-      track("doc-answer", start.task_id, "答案册");
-      for (;;) {
-        await new Promise((r) => setTimeout(r, 2000));
-        const data = await api.documents.answerBookProgress(start.task_id);
-        if (data.status === "done" && data.pdf_url) {
-          setAnswerPdf(data.pdf_url);
-          setBookId(data.book_id ?? null);
-          setMsg(`答案册已生成（${data.count} 题）`);
-          return;
-        }
-        if (data.status === "error") throw new Error(data.error ?? "生成失败");
-      }
+      const data = await run(() => api.documents.answerBookProgress(start.task_id), "答案册");
+      setAnswerPdf(data.pdf_url ?? null);
+      setBookId(data.book_id ?? null);
+      setMsg(`答案册已生成（${data.count} 题）`);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -178,18 +154,12 @@ export default function DocumentsPage() {
     try {
       if (file.name.toLowerCase().endsWith(".pdf")) {
         const start = await api.documents.importPdfAsync(file);
-        track("doc-pdf", start.task_id, "PDF 解析");
-        for (;;) {
-          await new Promise((r) => setTimeout(r, 2000));
-          const data = await api.documents.importPdfProgress(start.task_id);
-          if (data.status === "done" && data.document_id != null) {
-            setMsg(`已入库 ${data.chunks} 块（MinerU 解析）`);
-            loadDocs();
-            loadChunks(data.document_id, file.name);
-            await loadProblems(data.document_id);
-            return;
-          }
-          if (data.status === "error") throw new Error(data.error ?? "解析失败");
+        const data = await run(() => api.documents.importPdfProgress(start.task_id), "PDF 解析");
+        if (data.document_id != null) {
+          setMsg(`已入库 ${data.chunks} 块（MinerU 解析）`);
+          loadDocs();
+          loadChunks(data.document_id, file.name);
+          await loadProblems(data.document_id);
         }
       } else {
         const text = await file.text();
@@ -236,16 +206,8 @@ export default function DocumentsPage() {
     setError(null);
     try {
       const { task_id } = await api.documents.solutionsImport(file);
-      for (;;) {
-        await new Promise((r) => setTimeout(r, 2000));
-        const d = await api.documents.solutionsProgress(task_id);
-        setSolStage(d.stage ?? "");
-        if (d.status === "done") {
-          mergeSolutions(d.solutions ?? []);
-          return;
-        }
-        if (d.status === "error") throw new Error(d.error ?? "解析册提取失败");
-      }
+      const d = await run(() => api.documents.solutionsProgress(task_id), "解析册提取");
+      mergeSolutions(d.solutions ?? []);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {

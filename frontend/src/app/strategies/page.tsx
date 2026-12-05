@@ -16,13 +16,11 @@ const STATUS_LABELS: Record<string, string> = {
 const STATUS_FLOW = ["pending_review", "pending_verification", "verified", "approved", "rejected"];
 
 export default function StrategiesPage() {
-  const { track } = useTasks();
+  const { run } = useTasks();
   const [items, setItems] = useState<Technique[]>([]);
   const [filter, setFilter] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [reviewingBatch, setReviewingBatch] = useState(false);
-  const [reviewProgress, setReviewProgress] = useState(0);
-  const [reviewStage, setReviewStage] = useState("");
   const [reviewMsg, setReviewMsg] = useState<string | null>(null);
 
   const load = useCallback(() => {
@@ -64,26 +62,14 @@ export default function StrategiesPage() {
   const aiReviewAll = async () => {
     setReviewingBatch(true);
     setReviewMsg(null);
-    setReviewProgress(0);
-    setReviewStage("准备中…");
     try {
       const start = await api.techniques.aiReviewBatch();
-      track("review", start.task_id, "AI 审核");
-      for (;;) {
-        await new Promise((r) => setTimeout(r, 2000));
-        const data = await api.techniques.aiReviewProgress(start.task_id);
-        setReviewProgress(data.progress ?? 0);
-        setReviewStage(data.stage ?? "");
-        if (data.status === "done") {
-          const r = data.result;
-          setReviewMsg(
-            `完成：批准 ${r?.approved ?? 0}，拒绝 ${r?.rejected ?? 0}，留人工 ${r?.pending ?? 0}`,
-          );
-          load();
-          return;
-        }
-        if (data.status === "error") throw new Error(data.error ?? "审核失败");
-      }
+      const data = await run(() => api.techniques.aiReviewProgress(start.task_id), "AI 审核");
+      const r = data.result;
+      setReviewMsg(
+        `完成：批准 ${r?.approved ?? 0}，拒绝 ${r?.rejected ?? 0}，留人工 ${r?.pending ?? 0}`,
+      );
+      load();
     } catch (e) {
       setReviewMsg(e instanceof Error ? e.message : String(e));
     } finally {
@@ -125,9 +111,6 @@ export default function StrategiesPage() {
           {reviewingBatch ? "AI 审核中…" : "AI 审核待审核"}
         </button>
         <span className="text-sm text-muted">共 {items.length} 条</span>
-        {reviewingBatch && (
-          <span className="text-sm text-muted">{reviewStage} {reviewProgress}%</span>
-        )}
         {reviewMsg && <span className="text-sm text-primary">{reviewMsg}</span>}
       </div>
 

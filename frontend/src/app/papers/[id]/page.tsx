@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { api } from "@/lib/api";
+import { useTasks } from "@/components/TaskProvider";
 import { RichMath } from "@/components/Latex";
 
 interface Item {
@@ -29,6 +30,7 @@ const API_ORIGIN = (process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:8000/a
 );
 
 export default function PaperDetailPage() {
+  const { run } = useTasks();
   const params = useParams();
   const id = Number(params.id);
   const [paper, setPaper] = useState<Paper | null>(null);
@@ -59,16 +61,9 @@ export default function PaperDetailPage() {
     setMsg(null);
     try {
       const start = await api.papers.blankPdfAsync(id);
-      for (;;) {
-        await new Promise((r) => setTimeout(r, 1200));
-        const d = await api.papers.taskProgress(id, start.task_id);
-        if (d.status === "done" && d.pdf_url) {
-          setBlankPdf(d.pdf_url);
-          setMsg(`空白卷已生成（${d.count} 题）`);
-          return;
-        }
-        if (d.status === "error") throw new Error(d.error ?? "生成失败");
-      }
+      const d = await run(() => api.papers.taskProgress(id, start.task_id), "空白卷");
+      setBlankPdf(d.pdf_url ?? null);
+      setMsg(`空白卷已生成（${d.count} 题）`);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -82,18 +77,11 @@ export default function PaperDetailPage() {
     setMsg(null);
     try {
       const start = await api.papers.answerBookAsync(id);
-      for (;;) {
-        await new Promise((r) => setTimeout(r, 2000));
-        const d = await api.papers.taskProgress(id, start.task_id);
-        if (d.status === "done" && d.pdf_url) {
-          setAnswerPdf(d.pdf_url);
-          setBookId(d.book_id ?? null);
-          setMsg(`答案册已生成（${d.count} 题）`);
-          load();
-          return;
-        }
-        if (d.status === "error") throw new Error(d.error ?? "生成失败");
-      }
+      const d = await run(() => api.papers.taskProgress(id, start.task_id), "答案册");
+      setAnswerPdf(d.pdf_url ?? null);
+      setBookId(d.book_id ?? null);
+      setMsg(`答案册已生成（${d.count} 题）`);
+      load();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
