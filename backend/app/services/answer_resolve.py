@@ -96,8 +96,17 @@ async def resolve_answer(db: AsyncSession, problem: Problem) -> dict:
             "analysis": match.analysis,
         }
 
-    # 3. 策略库解
+    # 3. 策略库解 —— 解完回写题库，避免每次生成答案册都重复解题
     solved = await solve_problem(db, problem)
+    answer = solved.get("answer")
+    analysis = solved.get("steps")
+    if answer and answer.strip():
+        problem.answer = answer
+        problem.analysis = analysis
+        problem.solution_source = "ai"  # AI 生成，不参与策略提取
+        db.add(problem)
+        await db.commit()
+        logger.info("problem %s solved by AI and persisted", problem.id)
     return {
         "problem_id": problem.id,
         "source": "ai",
