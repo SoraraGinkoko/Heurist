@@ -46,12 +46,15 @@ def md(text: str) -> str:
 
 
 def space_kind(content: str) -> str:
-    """题型判定：填空 / 选择 / 解答。"""
+    """题型判定：填空 / 选择 / 解答。
+
+    先判选择题：题干里即使带填空线（"则 … 是____"），只要给了 (A)(B)(C)(D) 就是选择题。
+    """
     c = content or ""
+    if len(set(_OPTION_MARK.findall(c))) >= 2 and split_choice(c):
+        return KIND_CHOICE
     if _FILL_RE.search(c):
         return KIND_FILL
-    if len(set(_OPTION_MARK.findall(c))) >= 2:
-        return KIND_CHOICE
     return KIND_SOLVE
 
 

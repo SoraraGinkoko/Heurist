@@ -422,7 +422,8 @@ UNIFIED_EXTRACT_PROMPT = r"""你是一名考研数学教研专家。下面给出
 
 ### problems（题目）
 - number：原题号（阿拉伯数字，如 2；识别不出填 null）。content 里不要带题号。
-- content：题干本身（LaTeX），去掉题号、分值、页眉页脚
+- content：题干本身（LaTeX），去掉题号、分值、页眉页脚。
+  **选择题必须把 (A)(B)(C)(D) 四个选项原样保留在 content 末尾**，不要丢弃、不要改写成填空横线。
 - answer：**只有原文明确给出答案时才填**；原文没给就填 null，**不要自己计算/猜测**
 - analysis：**只有原文明确给出解析时才填**；原文没给就填 null，**不要自己写解答**
 - difficulty：1–5 整数
