@@ -15,8 +15,8 @@ SAME_NAME = {
     "upsilon", "phi", "chi", "psi", "omega",
     "Gamma", "Delta", "Theta", "Lambda", "Xi", "Pi", "Sigma", "Upsilon",
     "Phi", "Psi", "Omega",
-    "infty", "partial", "nabla", "forall", "exists", "emptyset",
-    "sum", "prod",
+    "partial", "nabla", "forall", "exists", "emptyset",
+    "sum",
 }
 
 # 符号映射
@@ -39,7 +39,7 @@ SYMBOL_MAP = {
     "subset": "subset",
     "subseteq": "subset.eq",
     "cup": "union",
-    "cap": "sect",
+    "cap": "inter",
     "to": "->",
     "rightarrow": "->",
     "leftarrow": "<-",
@@ -60,18 +60,20 @@ SYMBOL_MAP = {
     "prime": "'",
     "setminus": "without",
     "varnothing": "emptyset",
-    "langle": "angle.l",
-    "rangle": "angle.r",
+    "langle": "chevron.l",
+    "rangle": "chevron.r",
     "lvert": "|",
     "rvert": "|",
     "vert": "|",
     "Vert": "||",
+    "infty": "infinity",
+    "prod": "product",
     "int": "integral",
     "iint": "integral.double",
     "iiint": "integral.triple",
     "oint": "integral.cont",
     "bigcup": "union.big",
-    "bigcap": "sect.big",
+    "bigcap": "inter.big",
     "varphi": "phi.alt",
     "varepsilon": "epsilon.alt",
     "vartheta": "theta.alt",
@@ -168,6 +170,25 @@ def _convert(tex: str) -> str:
             out.append(_convert_cases(tex[start:end]))
             i = end + len(r"\end{cases}")
             continue
+        # aligned / array / matrix 环境
+        env_m = re.match(r"\\begin\{(aligned|array|gathered|matrix|pmatrix|bmatrix|vmatrix)\}", tex[i:])
+        if env_m:
+            env = env_m.group(1)
+            start = i + len(env_m.group(0))
+            if env == "array" and start < n and tex[start] == "{":
+                _, start = _read_group(tex, start)  # 跳过 {ll} 列说明
+            end = tex.find("\\end{" + env + "}", start)
+            if end < 0:
+                raise LatexToTypstError(f"{env} 环境没有 \\end{{{env}}}")
+            body = tex[start:end]
+            if env == "matrix":
+                rows = [r.strip() for r in re.split(r"\\\\", body) if r.strip()]
+                cells = [", ".join(_convert(p.strip()) for p in r.split("&")) for r in rows]
+                out.append("mat(" + "; ".join(cells) + ")")
+            else:
+                out.append(_convert_cases(body))
+            i = end + len("\\end{" + env + "}")
+            continue
         # \frac{a}{b}
         if tex.startswith(r"\frac", i):
             a, j = _read_group(tex, i + 5)
@@ -214,10 +235,13 @@ def _convert(tex: str) -> str:
             i += len(m.group(0))
             continue
         # \left / \right
-        m = re.match(r"\\(left|right)([.\\{}()\[\]|])?", tex[i:])
+        m = re.match(r"\\(left|right)\s*(\\[{}|]|[.\\()\[\]|{}])?", tex[i:])
         if m:
-            if m.group(2):
-                out.append(m.group(2) if m.group(2) not in "\\" else "|")
+            tok = m.group(2) or ""
+            if tok.startswith("\\"):
+                out.append({"{" : "{", "}": "}", "|": "|"}.get(tok[1], ""))
+            elif tok and tok != ".":
+                out.append(tok)
             i += len(m.group(0))
             continue
         # \命令
@@ -228,6 +252,9 @@ def _convert(tex: str) -> str:
                 out.append(SYMBOL_MAP[name])
             elif name in SAME_NAME:
                 out.append(name)
+                nxt_i = i + len(m.group(0))
+                if nxt_i < n and tex[nxt_i] not in " \t\n_^":
+                    out.append(" ")
             elif name in DROP:
                 pass
             else:
@@ -288,6 +315,8 @@ def _convert(tex: str) -> str:
             protect[ph] = val
     result = re.sub(r"([A-Za-z])(\d)", r"\1 \2", result)
     result = re.sub(r"(?<=[A-Za-z])(?=[A-Za-z])", " ", result)
+    # 占位符（受保护的函数名）后面紧跟字母/数字时也要补空格：\sin2x -> sin 2x
+    result = re.sub(r"([\ue000-\ue1ff])(?=[0-9A-Za-z])", r"\1 ", result)
     for ph, name in protect.items():
         result = result.replace(ph, name)
     # 连续空格收敛
