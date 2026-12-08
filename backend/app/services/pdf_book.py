@@ -22,7 +22,7 @@ FONT_DIRS = ["C:/Windows/Fonts"]
 _PAGE = "width: 210mm, height: 297mm"
 _MARGIN = "x: 22mm, top: 20mm, bottom: 18mm"
 
-_FILL_RE = re.compile(r"_{2,}|\\_")
+_FILL_RE = re.compile(r"_{2,}|\\_|\\underline")
 _OPTION_MARK = re.compile(r"(?:^|[\s（()）：:，,])[（(]?\s*([A-D])[)）.．、]")
 _OPT_SEQ = re.compile(r"(?:(?<=\n)|(?<=\s)|^)[（(]?([A-D])[)）.．、][ \t]*")
 
@@ -108,16 +108,27 @@ def build_blank_paper(title: str, items: list[dict]) -> bytes:
         split = _split_choice(content) if kind == "choice" else None
 
         # 解答题把 1fr 设在 block 高度上，才能吃满本页剩余空间
-        extra = ", height: 1fr" if kind == "solve" else ""
+        extra = ", height: 8.8cm" if kind == "solve" else ""
         lines.append(f"#block(breakable: false, above: 8pt, below: 8pt{extra})[")
         if split:
             stem, opts = split
             lines.append(f'  #text(font: "SimHei")[{num}.] #h(3pt) {_md(stem)}')
-            cols = 4 if max(len(o) for _, o in opts) <= 14 else 2
+            # 选项自动规划：4 个能并排就 1x4，两两能并排就 2x2，否则竖排 4x1
+            def _w(t: str) -> int:
+                return sum(11 if ord(c) > 0x2E80 else 6 for c in t)
+
+            widths = [_w(t) for _, t in opts]
+            line_w = 463  # A4 正文宽度 22mm 边距下的可用宽度（pt）
+            if sum(widths) + 3 * 14 <= line_w:
+                cols = 4
+            elif max(widths[0] + widths[1], widths[2] + widths[3]) + 14 <= line_w:
+                cols = 2
+            else:
+                cols = 1
             lines.append("  #v(2pt)")
             lines.append(
                 f"  #grid(columns: ({', '.join(['1fr'] * cols)}), "
-                "row-gutter: 3pt, column-gutter: 8pt,"
+                "row-gutter: 3pt, column-gutter: 10pt,"
             )
             for letter, text in opts:
                 lines.append(f"    [({letter}) #h(2pt) {_md(text)}],")
@@ -125,8 +136,6 @@ def build_blank_paper(title: str, items: list[dict]) -> bytes:
         else:
             lines.append(f'  #text(font: "SimHei")[{num}.] #h(3pt) {_md(content)}')
 
-        if kind == "fill":
-            lines.append("  #v(1.6cm)")
         lines.append("]")
     return _render("\n".join(lines))
 
