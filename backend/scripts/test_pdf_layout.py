@@ -1,6 +1,6 @@
 """pdf_layout 排版模块的自动化测试（覆盖需求里的 12 个场景）。
 
-用法：backend\.venv\Scripts\python.exe backend\scripts\test_pdf_layout.py
+用法：backend/.venv/Scripts/python.exe backend/scripts/test_pdf_layout.py
 """
 from __future__ import annotations
 
