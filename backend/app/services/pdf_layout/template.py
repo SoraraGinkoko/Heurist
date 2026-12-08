@@ -21,8 +21,9 @@ class PageSpec:
     body_fonts: tuple[str, str] = ("SimSun", "Times New Roman")
     number_font: str = "SimHei"
 
-    question_gap: float = 10.0  # 题目之间的间距
-    option_gap: float = 2.0  # 题干与选项之间
+    question_gap: float = 16.0  # 题目之间的间距
+    option_gap: float = 6.0  # 题干与选项之间
+    option_row_gap: float = 6.0  # 选项行之间
 
     # 答题空间（行）
     min_lines: int = 4

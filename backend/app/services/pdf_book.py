@@ -39,7 +39,8 @@ def _question_body(index: int, content: str, spec: PageSpec) -> tuple[str, str]:
         return (
             f"{num}{md(stem)}\n"
             f"  #v({spec.option_gap}pt)\n"
-            f"  #grid(columns: ({', '.join(['1fr'] * cols)}), row-gutter: 3pt, "
+            f"  #grid(columns: ({', '.join(['1fr'] * cols)}), "
+            f"row-gutter: {spec.option_row_gap}pt, "
             f"column-gutter: 10pt,\n{cells}\n  )",
             kind,
         )
