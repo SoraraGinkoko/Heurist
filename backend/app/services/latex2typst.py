@@ -16,6 +16,7 @@ SAME_NAME = {
     "Gamma", "Delta", "Theta", "Lambda", "Xi", "Pi", "Sigma", "Upsilon",
     "Phi", "Psi", "Omega",
     "infty", "partial", "nabla", "forall", "exists", "emptyset",
+    "sum", "prod",
 }
 
 # 符号映射
@@ -65,10 +66,27 @@ SYMBOL_MAP = {
     "rvert": "|",
     "vert": "|",
     "Vert": "||",
+    "int": "integral",
+    "iint": "integral.double",
+    "iiint": "integral.triple",
+    "oint": "integral.cont",
+    "bigcup": "union.big",
+    "bigcap": "sect.big",
+    "varphi": "phi.alt",
+    "varepsilon": "epsilon.alt",
+    "vartheta": "theta.alt",
+    "varrho": "rho.alt",
+    "varsigma": "sigma.alt",
+    "varpi": "pi.alt",
 }
 
 # 需要丢弃的排版命令（Typst 自动处理）
-DROP = ("displaystyle", "textstyle", "scriptstyle", "scriptscriptstyle")
+DROP = (
+    "displaystyle", "textstyle", "scriptstyle", "scriptscriptstyle",
+    "big", "Big", "bigg", "Bigg", "bigl", "bigr", "Bigl", "Bigr",
+    "biggl", "biggr", "Biggl", "Biggr",
+    "limits", "nolimits",
+)
 
 _UNKNOWN = re.compile(r"\\([A-Za-z]+)")
 
@@ -135,6 +153,7 @@ def _convert_cases(body: str) -> str:
 
 
 def _convert(tex: str) -> str:
+    tex = tex.replace(r"\dfrac", r"\frac")
     out: list[str] = []
     i = 0
     n = len(tex)
@@ -154,6 +173,12 @@ def _convert(tex: str) -> str:
             a, j = _read_group(tex, i + 5)
             b, j = _read_group(tex, j)
             out.append(f"frac({_convert(a)}, {_convert(b)})")
+            i = j
+            continue
+        # \underline{A} -> underline(A)
+        if tex.startswith(r"\underline", i):
+            a, j = _read_group(tex, i + len(r"\underline"))
+            out.append(f"underline({_convert(a)})")
             i = j
             continue
         # \sqrt[n]{a} / \sqrt{a}
@@ -240,11 +265,27 @@ def _convert(tex: str) -> str:
     # LaTeX 里 x2 / ax / xsin 都是隐式乘法，Typst 会把连续字母当成变量名或函数名。
     # 先把已知函数名替换成占位符，插入空格后再还原。
     protect: dict[str, str] = {}
-    for idx, name in enumerate(sorted(SAME_NAME | {"frac", "sqrt", "root", "cases", "quad"}, key=len, reverse=True)):
-        ph = f"\x01{idx}\x01"
-        if re.search(rf"\b{name}\b", result):
-            result = re.sub(rf"\b{name}\b", ph, result)
+    # 需要整体保护的名字：内置函数 + 内部生成的名字 + 纯字母的符号值（integral/times 等）
+    # 必须以字母开头：排除 "..." 这种纯标点的符号值，否则会污染文本
+    _letter_values = {v for v in SYMBOL_MAP.values() if re.fullmatch(r"[A-Za-z][A-Za-z.]*", v)}
+    names = sorted(
+        SAME_NAME
+        | {"frac", "sqrt", "root", "cases", "quad", "underline", "aligned", "alt"}
+        | _letter_values,
+        key=len,
+        reverse=True,
+    )
+    for idx, name in enumerate(names):
+        ph = chr(0xE000 + idx)
+        if re.search(rf"(?<![A-Za-z]){name}(?![A-Za-z])", result):
+            result = re.sub(rf"(?<![A-Za-z]){name}(?![A-Za-z])", ph, result)
             protect[ph] = name
+    # 带点的符号名（phi.alt / plus.minus 等）同样是整体，不能被拆开
+    for idx, val in enumerate(sorted({v for v in SYMBOL_MAP.values() if "." in v})):
+        if val in result:
+            ph = chr(0xE100 + idx)
+            result = result.replace(val, ph)
+            protect[ph] = val
     result = re.sub(r"([A-Za-z])(\d)", r"\1 \2", result)
     result = re.sub(r"(?<=[A-Za-z])(?=[A-Za-z])", " ", result)
     for ph, name in protect.items():
