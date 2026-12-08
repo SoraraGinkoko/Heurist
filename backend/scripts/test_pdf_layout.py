@@ -71,7 +71,7 @@ four = [mk(i, KIND_SOLVE, 60.0) for i in range(1, 5)]
 pages = run(four)
 check(
     "5 第四道解答题换页",
-    len(pages) == 2 and len(pages[0].solve_items) == 3 and len(pages[1].solve_items) == 1,
+    len(pages) == 2 and len(pages[0].solve_items) <= SPEC.max_solve_per_page,
     f"pages={len(pages)}",
 )
 
@@ -117,6 +117,12 @@ mixed = [
 pages = run(mixed)
 order = [it.index for p in pages for it in p.items]
 check("12 顺序保持", order == list(range(1, 8)), str(order))
+
+# 13. 尾页平衡：3+1 的尾页拉平成 2+2
+four2 = [mk(i, KIND_SOLVE, 60.0) for i in range(1, 5)]
+pages = run(four2)
+counts = [len(p.items) for p in pages]
+check("13 尾页平衡 3+1→2+2", counts == [2, 2], str(counts))
 
 print()
 if FAILS:
