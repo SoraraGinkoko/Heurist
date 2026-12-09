@@ -250,10 +250,13 @@ def _convert(tex: str) -> str:
             name = m.group(1)
             if name in SYMBOL_MAP:
                 out.append(SYMBOL_MAP[name])
+                nxt_i = i + len(m.group(0))
+                if nxt_i < n and tex[nxt_i] not in " \t\n_^)}],":
+                    out.append(" ")
             elif name in SAME_NAME:
                 out.append(name)
                 nxt_i = i + len(m.group(0))
-                if nxt_i < n and tex[nxt_i] not in " \t\n_^":
+                if nxt_i < n and tex[nxt_i] not in " \t\n_^)}],":
                     out.append(" ")
             elif name in DROP:
                 pass

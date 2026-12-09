@@ -133,7 +133,28 @@ export default function ProblemDetailPage() {
                 （不可分析：{problem.solution_source === "ai" ? "AI 答案" : "无解析"}）
               </span>
             )}
-            {problem.is_favorite && <span className="text-yellow-500">★ 已收藏</span>}
+            <button
+              type="button"
+              title={problem.is_favorite ? "取消收藏" : "收藏"}
+              aria-label={problem.is_favorite ? "取消收藏" : "收藏"}
+              aria-pressed={problem.is_favorite}
+              onClick={async () => {
+                const next = !problem.is_favorite;
+                setProblem({ ...problem, is_favorite: next });
+                try {
+                  await api.problems.update(problem.id, { is_favorite: next });
+                } catch {
+                  setProblem({ ...problem, is_favorite: !next });
+                }
+              }}
+              className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-[15px] leading-none transition hover:scale-110 ${
+                problem.is_favorite
+                  ? "bg-amber-50 text-amber-500"
+                  : "text-gray-300 hover:bg-canvas hover:text-amber-400"
+              }`}
+            >
+              {problem.is_favorite ? "★" : "☆"}
+            </button>
           </div>
         </div>
         <div className="flex items-center gap-2">

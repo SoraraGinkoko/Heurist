@@ -68,6 +68,18 @@ export default function ProblemsPage() {
       return next;
     });
 
+  /** 点击五角星切换收藏：先改本地（即时反馈），失败再回滚 */
+  const toggleFavorite = async (p: Problem) => {
+    const next = !p.is_favorite;
+    setItems((prev) => prev.map((x) => (x.id === p.id ? { ...x, is_favorite: next } : x)));
+    try {
+      await api.problems.update(p.id, { is_favorite: next });
+    } catch (e) {
+      setItems((prev) => prev.map((x) => (x.id === p.id ? { ...x, is_favorite: !next } : x)));
+      setError(e instanceof Error ? e.message : "收藏失败");
+    }
+  };
+
   const pageAllSelected = items.length > 0 && items.every((p) => selected.has(p.id));
 
   const toggleAll = () => {
@@ -236,8 +248,22 @@ export default function ProblemsPage() {
                     />
                   </td>
                   <td className="px-4 py-3">
+                    <button
+                      type="button"
+                      title={p.is_favorite ? "取消收藏" : "收藏"}
+                      aria-label={p.is_favorite ? "取消收藏" : "收藏"}
+                      aria-pressed={p.is_favorite}
+                      onClick={() => toggleFavorite(p)}
+                      className={`mr-1.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[15px] leading-none align-middle transition hover:scale-110 ${
+                        p.is_favorite
+                          ? "bg-amber-50 text-amber-500"
+                          : "text-gray-300 hover:bg-canvas hover:text-amber-400"
+                      }`}
+                    >
+                      {p.is_favorite ? "★" : "☆"}
+                    </button>
                     <Link href={`/problems/${p.id}`} className="font-medium text-primary hover:underline">
-                      {p.is_favorite && "★ "}#{p.id}
+                      #{p.id}
                     </Link>
                     <span className="ml-2 inline-flex align-middle">
                       {p.strategy_analyzed ? (
