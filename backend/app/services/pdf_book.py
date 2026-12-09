@@ -16,6 +16,7 @@ from app.services.pdf_layout.text import (
     KIND_CHOICE,
     esc,  # noqa: F401  (兼容外部引用)
     md,
+    md_flow,
     option_columns,
     space_kind,
     split_choice,
@@ -81,21 +82,48 @@ def _head(size: str) -> list[str]:
 
 
 def build_answer_book(title: str, items: list[dict]) -> bytes:
-    """答案册：题干 + 答案 + 解析（流式排版）。"""
-    lines = _head("10.5pt")
-    for it in items:
+    """答案册：题号+题干 / 答案 / 解析，按人类阅读习惯排版。"""
+    spec = PageSpec()
+    lines = [
+        f"#set page(width: {spec.width}pt, height: {spec.height}pt, "
+        f"margin: (x: {spec.margin_x}pt, top: {spec.margin_top}pt, "
+        f'bottom: {spec.margin_bottom}pt), numbering: "1")',
+        f'#set text(font: ("{spec.body_fonts[0]}", "{spec.body_fonts[1]}"), '
+        f'size: 10.5pt, lang: "zh")',
+        "#set par(justify: false, leading: 0.75em)",
+        "#set block(spacing: 0pt)",
+    ]
+
+    for i, it in enumerate(items):
         num = it.get("index") or 0
         content = it.get("content") or ""
-        split = split_choice(content)
-        lines.append("#block(breakable: false, above: 10pt, below: 10pt)[")
-        stem = split[0] if split else content
-        lines.append(f'  #text(font: "SimHei")[{num}.] #h(3pt) {md(stem)}')
-        lines.append("  #v(3pt)")
-        lines.append(f'  #text(weight: "bold")[答案：] {md(it.get("answer") or "（无）")}')
+        answer = it.get("answer") or "（无）"
         analysis = it.get("analysis") or ""
-        if analysis:
-            lines.append("  #v(2pt)")
-            lines.append(f"  {md(analysis)}")
+
+        if i:
+            lines.append("#v(12pt)")
+            lines.append("#line(length: 100%, stroke: 0.6pt + luma(200))")
+            lines.append("#v(10pt)")
+
+        # 题号 + 题干（整块不拆）
+        lines.append("#block(breakable: false)[")
+        lines.append(
+            f'  #text(font: "{spec.number_font}", weight: "bold")[{num}.] '
+            f"#h(4pt) {md_flow(content)}"
+        )
         lines.append("]")
+
+        # 答案 + 解析（长解析可跨页）
+        lines.append("#block(breakable: true, above: 7pt)[")
+        lines.append(f'  #text(weight: "bold")[答案：] {md_flow(answer)}')
+        if analysis:
+            lines.append("  #v(5pt)")
+            lines.append('  #text(weight: "bold")[解析：]')
+            lines.append("  #block(breakable: true, above: 3pt, inset: (left: 2em))[")
+            lines.append("    #set par(first-line-indent: 1em)")
+            lines.append(f"    {md_flow(analysis)}")
+            lines.append("  ]")
+        lines.append("]")
+
     doc = "\n".join(lines)
     return typst.compile(doc.encode("utf-8"), format="pdf", font_paths=FONT_DIRS)

@@ -83,6 +83,19 @@ SYMBOL_MAP = {
 }
 
 # 需要丢弃的排版命令（Typst 自动处理）
+# 公式里要注入的 Typst 代码，先用占位符写进去，最后统一替换，
+# 避免被"字母间插空格"等后处理规则拆坏（0.167em 曾被拆成 0.167e m）。
+_FIXED = {
+    # 末尾留一个空格：#h(…) 后紧跟 "(" 会被 Typst 当成函数调用
+    "\ue200": "#h(0.25em) ",   # \␠
+    "\ue201": "#h(0.167em) ",  # \,
+    "\ue202": "#h(0.278em) ",  # \;
+    "\ue203": "#h(0.222em) ",  # \:
+    "\ue204": "#h(-0.167em) ", # \!
+    "\ue205": "#h(1em) ",      # \quad
+    "\ue206": "#h(2em) ",      # \qquad
+}
+
 DROP = (
     "displaystyle", "textstyle", "scriptstyle", "scriptscriptstyle",
     "big", "Big", "bigg", "Bigg", "bigl", "bigr", "Bigl", "Bigr",
@@ -248,12 +261,20 @@ def _convert(tex: str) -> str:
         m = re.match(r"\\([A-Za-z]+)", tex[i:])
         if m:
             name = m.group(1)
+            if name in ("quad", "qquad"):
+                out.append("\ue205" if name == "quad" else "\ue206")
+                i += len(m.group(0))
+                continue
             if name in SYMBOL_MAP:
+                if out and out[-1] and out[-1][-1].isalnum():
+                    out.append(" ")
                 out.append(SYMBOL_MAP[name])
                 nxt_i = i + len(m.group(0))
                 if nxt_i < n and tex[nxt_i] not in " \t\n_^)}],":
                     out.append(" ")
             elif name in SAME_NAME:
+                if out and out[-1] and out[-1][-1].isalnum():
+                    out.append(" ")
                 out.append(name)
                 nxt_i = i + len(m.group(0))
                 if nxt_i < n and tex[nxt_i] not in " \t\n_^)}],":
@@ -267,7 +288,8 @@ def _convert(tex: str) -> str:
         # 转义符号
         if ch == "\\" and i + 1 < n:
             nxt = tex[i + 1]
-            out.append({" " : " ", ",": "thin", ";": "med", ":": "med", "!": ""}.get(nxt, nxt))
+            # Typst 数学模式里裸写 thin/med 会被当成变量名原样排版，改用占位符注入 #h()
+            out.append({" ": "\ue200", ",": "\ue201", ";": "\ue202", ":": "\ue203", "!": "\ue204"}.get(nxt, nxt))
             i += 2
             continue
         # 上下标：Typst 里 ^{..} 的花括号是字面量，必须换成 ^(..)
@@ -330,4 +352,7 @@ def _convert(tex: str) -> str:
 def latex_to_typst(tex: str) -> str:
     """把一整段 LaTeX 行内公式转成 Typst 数学。失败时抛 LatexToTypstError。"""
     result = _convert(tex.strip())
+    # 占位符只在最外层替换一次：放进 _convert 会被递归调用的后处理拆坏（0.167em -> 0.167e m）
+    for ph, code in _FIXED.items():
+        result = result.replace(ph, code)
     return result

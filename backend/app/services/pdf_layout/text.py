@@ -30,6 +30,14 @@ def math(tex: str) -> str:
         return '"' + esc(tex) + '"'
 
 
+def display(tex: str) -> str:
+    """LaTeX 行间公式 → Typst 块级公式（居中、独立成行）。"""
+    try:
+        return "$ " + latex_to_typst(tex) + " $"
+    except LatexToTypstError:
+        return '"' + esc(tex) + '"'
+
+
 def md(text: str) -> str:
     """含 $...$ 的中文题面 → Typst 内容。"""
     flat = re.sub(r"(?:\s*\\?_){3,}\s*", "______", text or "")
@@ -37,7 +45,8 @@ def md(text: str) -> str:
     out: list[str] = []
     for p in parts:
         if p.startswith("$$") and p.endswith("$$") and len(p) > 4:
-            out.append(math(p[2:-2]))
+            # $$...$$ 是行间公式：Typst 里 $ ... $（带空格）才是块级
+            out.append(display(p[2:-2]))
         elif p.startswith("$") and p.endswith("$") and len(p) > 2:
             out.append(math(p[1:-1]))
         else:
@@ -89,3 +98,61 @@ def option_columns(opts: list[tuple[str, str]], line_width: float) -> int:
     if pairs and max(pairs) + gutter <= line_width:
         return 2
     return 1
+
+
+# ---------- 答案册用：多行/多句文本排版 ----------
+
+_SENT_END = "。；"
+
+
+def split_sentences(text: str) -> list[str]:
+    """按中文句末标点切句，公式（$...$）内部不切。"""
+    out: list[str] = []
+    buf: list[str] = []
+    in_math = False
+    for ch in text:
+        buf.append(ch)
+        if ch == "$":
+            in_math = not in_math
+        elif not in_math and ch in _SENT_END:
+            seg = "".join(buf).strip()
+            if seg:
+                out.append(seg)
+            buf = []
+    tail = "".join(buf).strip()
+    if tail:
+        out.append(tail)
+    return out
+
+
+def _merge_short(rows: list[str], limit: int = 18) -> list[str]:
+    """过短的句子并到上一句，避免一行只有几个字。"""
+    merged: list[str] = []
+    for r in rows:
+        if merged and len(r) < limit:
+            merged[-1] += r
+        else:
+            merged.append(r)
+    return merged
+
+
+def md_flow(text: str) -> str:
+    """多行/多句文本 → Typst 内容。
+
+    - 空行 → 段落分隔
+    - 原有单换行 → 换行（保留模型自己分的结构）
+    - 整段一行的 → 按句末标点自动换行，便于阅读
+    """
+    t = (text or "").replace("\r\n", "\n").replace("\r", "\n").strip()
+    if not t:
+        return ""
+    paras: list[list[str]] = []
+    for para in re.split(r"\n[ \t]*\n", t):
+        rows = [r.strip() for r in para.split("\n") if r.strip()]
+        if not rows:
+            continue
+        if len(rows) == 1:
+            rows = _merge_short(split_sentences(rows[0]))
+        paras.append(rows)
+    blocks = [" #linebreak()\n".join(md(r) for r in rows) for rows in paras]
+    return "\n\n".join(blocks)
